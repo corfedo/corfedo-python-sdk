@@ -82,6 +82,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      # Written before anything is published, so a failure here publishes nothing.
+      - name: Release notes
+        id: notes
+        uses: corfedo/.github/actions/release-notes@2274a4920edb97b9aa9c67939d5f470c80c8cf58 # main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ github.run_id }}
@@ -98,9 +103,9 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ steps.notes.outputs.path }}
         run: |
           prerelease=()
           if [[ "$RELEASE_TAG" =~ (a|b|rc)[0-9]+$ ]]; then prerelease=(--prerelease); fi
           gh release create "$RELEASE_TAG" artifact/dist/* artifact/release/SHA256SUMS --verify-tag \
-            --title "$RELEASE_TAG" "${prerelease[@]}" \
-            --notes "Changes: [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${RELEASE_TAG}/CHANGELOG.md)."
+            --title "$RELEASE_TAG" --notes-file "$NOTES" "${prerelease[@]}"
