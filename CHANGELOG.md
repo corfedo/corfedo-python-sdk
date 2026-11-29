@@ -3,7 +3,7 @@
 All notable changes to the `corfedo` distribution. Versions follow PEP 440; each release is tagged
 `v<version>`.
 
-## Unreleased
+## 0.0.2
 
 - `SendAiMessage.client_message_id` is optional. A message without one gets a new ID per call, which the SDK's
   resends inside that call keep; set it to repeat a message across calls or processes.
