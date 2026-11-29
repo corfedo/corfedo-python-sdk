@@ -1,0 +1,2 @@
+# Text files keep LF on every platform, so checksums such as the API contract lock match on Windows.
+* text=auto eol=lf
