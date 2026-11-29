@@ -88,10 +88,9 @@ With an API key or sign-in that has the AI capability (`corfedo:ai:invoke`), `cl
 messages to Corfedo AI and streams its runs:
 
 ```python
-from uuid import uuid4
 from corfedo.models import SendAiMessage
 
-async with client.ai.stream(SendAiMessage(client_message_id=uuid4(), text="How are shards selected?")) as run:
+async with client.ai.stream(SendAiMessage(text="How are shards selected?")) as run:
     async for event in run:
         if event.type == "text.delta":
             print(event.text, end="")

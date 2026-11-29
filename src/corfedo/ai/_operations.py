@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from urllib.parse import quote
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from .._errors import CorfedoError, CorfedoFailure
 from .._http.transport import ApiTransport, serialize
@@ -45,13 +45,19 @@ class AiOperations:
         The wait lasts at most until the credential's admitted lifetime ends; a result with status ``running`` is
         then followed with ``reattach`` after its sequence. A lost response is recovered by sending the same message
         again: its client message ID returns the existing run.
+
+        A message without a client message ID gets a new one for this call, so calling again sends a new message. Set
+        the ID to repeat a message across calls or processes.
         """
-        body = serialize(message.model_copy(update={"stream": None}), _MAXIMUM_MESSAGE_BYTES, "sendAiMessage")
+        body = serialize(_identified(message, None), _MAXIMUM_MESSAGE_BYTES, "sendAiMessage")
         return await self._wait("api/v1/ai/messages", "sendAiMessage", body)
 
     def stream(self, message: SendAiMessage) -> AiRunStream:
-        """Sends a message and streams its run; see ``AiRunStream``. The request is sent when iteration starts."""
-        body = serialize(message.model_copy(update={"stream": True}), _MAXIMUM_MESSAGE_BYTES, "sendAiMessage")
+        """Sends a message and streams its run; see ``AiRunStream``. The request is sent when iteration starts.
+
+        A message without a client message ID gets a new one, as with ``send``.
+        """
+        body = serialize(_identified(message, True), _MAXIMUM_MESSAGE_BYTES, "sendAiMessage")
         return AiRunStream(self._transport, self._timing, Origin.MESSAGE, body, None, None, None)
 
     async def submit_tool_results(self, conversation_id: UUID, results: SubmitAiToolResults) -> AiRunResult:
@@ -156,3 +162,10 @@ def _id(value: UUID) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:  # pyright: ignore[reportUnnecessaryIsInstance]
         raise TypeError("A Corfedo ID is required.")
     return value
+
+
+def _identified(message: SendAiMessage, stream: bool | None) -> SendAiMessage:
+    update: dict[str, object] = {"stream": stream}
+    if message.client_message_id is None:
+        update["client_message_id"] = uuid4()
+    return message.model_copy(update=update)

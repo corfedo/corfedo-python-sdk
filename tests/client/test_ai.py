@@ -445,6 +445,27 @@ async def test_lost_waiting_request_is_sent_again_and_returns_the_run_result() -
     assert requests[1].accept == "application/json"
 
 
+async def test_message_without_a_client_message_id_gets_one_per_call_that_its_resends_keep() -> None:
+    result: dict[str, Any] = {
+        "runId": str(RUN),
+        "conversationId": str(CONVERSATION),
+        "messageId": str(MESSAGE),
+        "status": "ended",
+        "outcome": "completed",
+        "answer": "a",
+        "requiredCalls": [],
+        "sequence": "9",
+    }
+    ai, requests = client([stream("", "drop"), stream(STARTED + COMPLETED), failure("unavailable", 503), reply(result)])
+    message = SendAiMessage(text="q")
+    await read(ai.stream(message))
+    await ai.send(message)
+    ids = [UUID(json.loads(r.body)["clientMessageId"]) for r in requests]
+    assert (ids[0], ids[2]) == (ids[1], ids[3])
+    assert ids[0] != ids[2]
+    assert message.client_message_id is None
+
+
 async def test_expired_credential_is_renewed_and_the_call_reattaches() -> None:
     class Renewing:
         def __init__(self) -> None:

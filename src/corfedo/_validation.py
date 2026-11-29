@@ -138,6 +138,7 @@ def _utf16_length(value: str) -> int:
 # The server's bounds of a message: 1–100,000 characters of text, at most 32 references and 16 client tools with
 # distinct names.
 def _send_ai_message(message: m.SendAiMessage) -> None:
+    _require(message.client_message_id is not None)
     _id(message.client_message_id)
     _id(message.conversation_id)
     _require(message.text.strip() != "" and _utf16_length(message.text) <= 100_000)

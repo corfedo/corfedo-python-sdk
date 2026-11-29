@@ -183,6 +183,9 @@ def default(schema_name: str, prop: str, inner: dict[str, Any], annotation: str)
 
 def field_line(schema_name: str, prop: str, value: dict[str, Any], required: bool, response: bool) -> str:
     inner, nullable = unwrap(value)
+    # The SDK sends a new client message ID when the caller sets none; see AiOperations.
+    if (schema_name, prop) == ("SendAiMessage", "clientMessageId"):
+        nullable, required = True, False
     annotation = python_type(inner, response)
     attribute = snake(prop)
     alias = f'validation_alias="{prop}", serialization_alias="{prop}"' if attribute != prop else ""

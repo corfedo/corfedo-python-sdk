@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import uuid
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, TypedDict, TypeVar, cast
@@ -260,7 +259,6 @@ def open_turn(client: CorfedoClient, turn: ChatTurn, request: ChatRequest) -> Ai
     options = request.options or ChatOptions()
     return client.ai.stream(
         SendAiMessage(
-            client_message_id=uuid.uuid4(),
             text=turn.text,
             conversation_id=turn.conversation_id,
             sources=options.sources,

@@ -1324,7 +1324,7 @@ SecurityUncertainReason = Literal["installedVersionInvalid", "advisoryBoundInval
 
 class SendAiMessage(ApiModel):
     conversation_id: UUID | None = Field(default=None, validation_alias="conversationId", serialization_alias="conversationId")
-    client_message_id: UUID = Field(validation_alias="clientMessageId", serialization_alias="clientMessageId")
+    client_message_id: UUID | None = Field(default=None, validation_alias="clientMessageId", serialization_alias="clientMessageId")
     text: str
     sources: AiSources | None = None
     references: list[AiReference] | None = None
