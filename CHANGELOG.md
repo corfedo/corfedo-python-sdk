@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to the `corfedo` distribution. Versions follow PEP 440; each release is tagged
+`v<version>`.
+
+## 0.0.1
+
+First public release.
+
+- Async client for the public read API: the 11 code and connection operations, bounded pagination, typed failures
+  (`CorfedoError`, `CorfedoFailure`; unknown and ambiguous repository names carry candidate names) and models generated from the pinned API contract.
+- API-key authentication with DPoP-bound tokens, connection pinning, renewal and quarantine; the
+  key file loads synchronously (`CorfedoClient.from_api_key_file`).
+- Human sign-in through the system browser (authorization code with PKCE and a loopback
+  callback) with the Corfedo SDK Client ID Metadata Document URL as the default client ID,
+  refresh and verification of consumer-held credentials, and session renewal through a
+  consumer callback (`CorfedoClient(credentials, renew=...)`).
+- One code search, `client.search.search` (`POST /search`): bare words are ranked by the files that contain them,
+  `"…"` is an exact phrase, `/…/` a regular expression, and uppercase `AND`, `OR` and `NOT` combine them. Pages
+  name the query texts that were not searched (`unsearched_texts`); `type:symbol` pages continue like the other
+  result types and carry declaration totals per repository and language (`declaration_totals`).
+- Framework-neutral AI tools (`corfedo.tools`): 10 tools with exact JSON results and safe errors.
+- Adapters for Pydantic AI (`corfedo[pydantic-ai]`) and LangChain (`corfedo[langchain]`).
+- `client.ai`: messages, client tool results, run streams with recovery inside each call,
+  reattach, runs, profiles and API conversations; sign-in requests code and dependency read by default
+  and can request `corfedo:repositories:security:read` and `corfedo:ai:invoke`.
+- `client.contexts`: list, get, create, change and delete saved contexts; sign-in can request
+  `corfedo:tenant:contexts:read`, `corfedo:tenant:contexts:write` and `corfedo:tenant:workspace-contexts:write`.
+- `client.dependencies`, `client.packages` and `client.security`: the dependency and security reads (a
+  dependency row holds its uses by file, each use with its contexts; `packages.list_uses` returns which
+  repositories use a package, each with its files, their uses' contexts and their findings), with
+  `…_text` methods for the record text the read tools return (with the coverage state for a dependency list and a
+  finding) and cursor traversals in `client.pages`.
+- Corfedo's agent as stateful chat models: `corfedo.langchain.ChatCorfedo` and
+  `corfedo.pydantic_ai.CorfedoModel` with `CorfedoModelSettings`, sending only the new message or
+  the client tool results; per-call options and typed errors in `corfedo.chat`.
+- `client.scope.lookup` with `target="owners"` suggests owners for `org:` filters: repository namespaces with their
+  repository count. The `lookup_scope` tool accepts `owners`.

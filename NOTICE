@@ -1,0 +1,6 @@
+Corfedo public Python SDK
+Copyright 2026 Wojciech Wentland
+
+The SDK is licensed under Apache-2.0. The bundled public API description has
+its own notice in contracts/NOTICE. Corfedo names, logos and brand assets are
+reserved. No platform implementation or internal protocol is incorporated.
