@@ -3,7 +3,7 @@
 All notable changes to the `corfedo` distribution. Versions follow PEP 440; each release is tagged
 `v<version>`.
 
-## Unreleased
+## 0.0.3
 
 - Adapter for Microsoft Agent Framework (`corfedo[agent-framework]`): `corfedo.agent_framework.get_corfedo_tools`
   returns Corfedo's tools as function tools. `CorfedoChatClient` with `CorfedoChatClientOptions` makes Corfedo AI an
