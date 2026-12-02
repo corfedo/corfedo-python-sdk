@@ -19,8 +19,8 @@
 
 [Corfedo](https://corfedo.ai) is a self-hosted code search and AI service. It indexes the repositories you choose
 across your code hosts and answers searches and questions across them, for people and coding agents.
-This repository holds the async Python client for its public HTTP API, with optional LangChain and Pydantic AI
-integrations. Python 3.11 or later.
+This repository holds the async Python client for its public HTTP API, with optional LangChain, Pydantic AI and
+Microsoft Agent Framework integrations. Python 3.11 or later.
 
 ## Install
 
@@ -28,6 +28,7 @@ integrations. Python 3.11 or later.
 pip install corfedo                    # client and framework-neutral tools
 pip install 'corfedo[pydantic-ai]'     # Pydantic AI toolset and model (corfedo.pydantic_ai)
 pip install 'corfedo[langchain]'       # LangChain tools and chat model (corfedo.langchain)
+pip install 'corfedo[agent-framework]' # Agent Framework tools and chat client (corfedo.agent_framework)
 ```
 
 ## Quick start
@@ -80,7 +81,7 @@ agent = Agent(model, toolsets=[CorfedoToolset(client)])
 ```
 
 `corfedo.langchain.get_corfedo_tools(client)` returns LangChain structured tools for
-`create_agent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
+`create_agent`, and `corfedo.agent_framework.get_corfedo_tools(client)` returns Agent Framework function tools. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
 that masked credentials appear as a run of `*`.
 Tools return JSON text; tool failures are `CorfedoToolError`s whose messages are safe to
 show to the model. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
@@ -102,7 +103,7 @@ print(run.answer)
 ```
 
 Streamed text is for display and can change before the run ends. Use `run.answer` as the answer. The call reconnects after a
-dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain and Pydantic AI. The
+dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain and Pydantic AI, and a chat client for Agent Framework. The
 conversation lives in Corfedo, so each call sends only the new message or the results of client
 tools:
 
@@ -119,11 +120,11 @@ Messages are text. Sampling settings, system prompts and other content are rejec
 `CorfedoUnsupportedInputError`. An administrator sets sampling and instructions in the Corfedo AI profile for API
 access.
 
-More examples, including OpenAI Agents and Anthropic tool use, are in [`examples/`](https://github.com/corfedo/corfedo-python-sdk/tree/main/examples).
+More examples, including OpenAI Agents, Anthropic tool use and an Agent Framework session, are in [`examples/`](https://github.com/corfedo/corfedo-python-sdk/tree/main/examples).
 
 ## Documentation
 
-- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/) and [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) on docs.corfedo.ai
+- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/) and [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) and [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/) on docs.corfedo.ai
 - [API keys](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/api-keys.md) and [authentication](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/authentication.md)
 - [Changelog](https://github.com/corfedo/corfedo-python-sdk/blob/main/CHANGELOG.md)
 

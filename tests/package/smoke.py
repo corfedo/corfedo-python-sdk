@@ -43,7 +43,7 @@ async def base() -> None:
     import corfedo
     from corfedo.tools import CorfedoToolError, CorfedoTools
 
-    assert "pydantic_ai" not in sys.modules and "langchain_core" not in sys.modules
+    assert not {"pydantic_ai", "langchain_core", "agent_framework"} & set(sys.modules)
     assert (Path(corfedo.__file__).parent / "py.typed").exists()
     with tempfile.TemporaryDirectory() as directory:
         async with corfedo.CorfedoClient.from_api_key_file(key_file(Path(directory))) as client:
@@ -58,7 +58,11 @@ async def base() -> None:
 
 
 def missing_extras() -> None:
-    for module, extra in (("corfedo.pydantic_ai", "pydantic-ai"), ("corfedo.langchain", "langchain")):
+    for module, extra in (
+        ("corfedo.pydantic_ai", "pydantic-ai"),
+        ("corfedo.langchain", "langchain"),
+        ("corfedo.agent_framework", "agent-framework"),
+    ):
         try:
             __import__(module)
         except ImportError as error:
@@ -69,6 +73,7 @@ def missing_extras() -> None:
 
 async def extras() -> None:
     import corfedo
+    from corfedo import agent_framework
     from corfedo.langchain import get_corfedo_tools
     from corfedo.pydantic_ai import CorfedoToolset
 
@@ -76,6 +81,7 @@ async def extras() -> None:
         async with corfedo.CorfedoClient.from_api_key_file(key_file(Path(directory))) as client:
             assert len(CorfedoToolset(client).tools) == 9
             assert len(get_corfedo_tools(client)) == 9
+            assert len(agent_framework.get_corfedo_tools(client)) == 9
 
 
 if __name__ == "__main__":

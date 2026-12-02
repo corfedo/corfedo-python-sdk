@@ -30,7 +30,10 @@ def main() -> None:
         constraints.write_text(
             run("uv", "export", "--locked", "--all-extras", "--no-dev", "--no-hashes", "--no-emit-project")
         )
-        for variant, requirement in (("base", str(wheel)), ("extras", f"{wheel}[pydantic-ai,langchain]")):
+        for variant, requirement in (
+            ("base", str(wheel)),
+            ("extras", f"{wheel}[pydantic-ai,langchain,agent-framework]"),
+        ):
             venv = directory / variant
             run("uv", "venv", "--quiet", venv)
             run("uv", "pip", "install", "--quiet", "--python", python(venv), "-c", constraints, requirement)

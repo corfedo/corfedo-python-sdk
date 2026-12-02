@@ -3,6 +3,12 @@
 All notable changes to the `corfedo` distribution. Versions follow PEP 440; each release is tagged
 `v<version>`.
 
+## Unreleased
+
+- Adapter for Microsoft Agent Framework (`corfedo[agent-framework]`): `corfedo.agent_framework.get_corfedo_tools`
+  returns Corfedo's tools as function tools, and `CorfedoChatClient` with `CorfedoChatClientOptions` is Corfedo's
+  agent as a chat client whose agent sessions continue the Corfedo conversation.
+
 ## 0.0.2
 
 - `SendAiMessage.client_message_id` is optional. A message without one gets a new ID per call, which the SDK's
