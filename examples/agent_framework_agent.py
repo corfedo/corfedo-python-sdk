@@ -1,7 +1,7 @@
-"""Asks Corfedo AI two related questions through a Microsoft Agent Framework agent. The agent's session continues
-the Corfedo conversation, so the second question can refer to the first answer.
+"""Asks Corfedo AI the question you pass, then "Which modules call that code?", through a Microsoft Agent Framework
+agent. The agent's session continues the Corfedo conversation, so the second question refers to the first answer.
 
-Requires ``corfedo[agent-framework]`` and an API key with the Ask Corfedo AI permission.
+Requires ``corfedo[agent-framework]`` and an API key with the Search and read code and Ask Corfedo AI permissions.
 
 Usage: CORFEDO_API_KEY_FILE=key.json python examples/agent_framework_agent.py "How are search requests parsed?"
 """

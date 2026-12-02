@@ -116,6 +116,9 @@ answer = await ChatCorfedo(client=client).ainvoke("How are failed payments retri
 agent = Agent(CorfedoModel(client), model_settings=CorfedoModelSettings(corfedo_tools=["search_code"]))
 ```
 
+In Agent Framework, use `corfedo.agent_framework.CorfedoChatClient(client)` as the agent's client. Runs in one agent
+session continue one conversation.
+
 Messages are text. Sampling settings, system prompts and other content are rejected with
 `CorfedoUnsupportedInputError`. An administrator sets sampling and instructions in the Corfedo AI profile for API
 access.
@@ -124,13 +127,13 @@ More examples, including OpenAI Agents, Anthropic tool use and an Agent Framewor
 
 ## Documentation
 
-- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/) and [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) and [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/) on docs.corfedo.ai
+- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/), [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) and [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/) on docs.corfedo.ai
 - [API keys](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/api-keys.md) and [authentication](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/authentication.md)
 - [Changelog](https://github.com/corfedo/corfedo-python-sdk/blob/main/CHANGELOG.md)
 
 ## Related repositories
 
-- [corfedo-dotnet-sdk](https://github.com/corfedo/corfedo-dotnet-sdk): .NET client with Microsoft.Extensions.AI integration
+- [corfedo-dotnet-sdk](https://github.com/corfedo/corfedo-dotnet-sdk): .NET client with Microsoft.Extensions.AI and Agent Framework integrations
 - [corfedo-typescript-sdk](https://github.com/corfedo/corfedo-typescript-sdk): TypeScript client with Vercel AI SDK and LangChain.js integrations
 - [corfedo-install](https://github.com/corfedo/corfedo-install): installer for self-hosted Corfedo on Docker or Kubernetes
 

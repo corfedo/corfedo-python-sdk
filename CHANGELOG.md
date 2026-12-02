@@ -6,8 +6,8 @@ All notable changes to the `corfedo` distribution. Versions follow PEP 440; each
 ## Unreleased
 
 - Adapter for Microsoft Agent Framework (`corfedo[agent-framework]`): `corfedo.agent_framework.get_corfedo_tools`
-  returns Corfedo's tools as function tools, and `CorfedoChatClient` with `CorfedoChatClientOptions` is Corfedo's
-  agent as a chat client whose agent sessions continue the Corfedo conversation.
+  returns Corfedo's tools as function tools. `CorfedoChatClient` with `CorfedoChatClientOptions` makes Corfedo AI an
+  Agent Framework chat client. Runs in one agent session continue one Corfedo conversation.
 
 ## 0.0.2
 
