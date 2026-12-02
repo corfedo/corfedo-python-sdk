@@ -32,6 +32,10 @@ pip install 'corfedo[langchain]'       # LangChain tools and chat model (corfedo
 
 ## Quick start
 
+In your Corfedo workspace, open **Connect** › **Manage connections**, select **Create API key** and download its key
+file. Set `CORFEDO_API_KEY_FILE` to its path. In a script, run the examples inside an `async def main()` with
+`asyncio.run(main())`.
+
 ```python
 import os
 from corfedo import CorfedoClient
@@ -44,12 +48,12 @@ async with CorfedoClient.from_api_key_file(os.environ["CORFEDO_API_KEY_FILE"]) a
             print(f"{result.repository} {result.path} @{result.revision}")
 ```
 
-Bare words return the files that contain them, the most relevant first. Text in double quotes
+Bare words find the most relevant files. Text in double quotes
 matches exactly and a regular expression between slashes matches a pattern; uppercase `AND`, `OR`
 and `NOT` combine them, and filters such as `repo:`, `file:` and `lang:` narrow the search:
 
 ```python
-SearchCode(query=r'"PlatformComposition" OR /Require\w+/ lang:csharp')
+SearchCode(query=r'"RetryPolicy" OR /retr(y|ies)\b/ lang:python')
 ```
 
 A person can sign in through the browser instead, for notebooks and local tools:
@@ -64,8 +68,9 @@ async with CorfedoClient(credentials) as client:
     ...
 ```
 
+## Give your model Corfedo's tools
 
-With an AI framework, the application owns the model and the loop; Corfedo supplies the tools:
+Give the model your application already runs Corfedo's tools:
 
 ```python
 from pydantic_ai import Agent
@@ -75,29 +80,28 @@ agent = Agent(model, toolsets=[CorfedoToolset(client)])
 ```
 
 `corfedo.langchain.get_corfedo_tools(client)` returns LangChain structured tools for
-`create_agent`, and `corfedo.tools.CorfedoTools` is the framework-neutral layer both adapters use.
-`corfedo.tools.INSTRUCTIONS` is optional text for the agent's system prompt: it explains that a run
-of `*` in a credential is masked by the index.
-Tools return exact JSON text; tool failures are `CorfedoToolError`s whose messages are safe to
+`create_agent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
+that a run of `*` in returned code is a masked credential.
+Tools return JSON text; tool failures are `CorfedoToolError`s whose messages are safe to
 show to the model. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
 `definitions` to the model and its tool calls to `execute`. 
 
 ## Ask Corfedo AI
 
-With an API key or sign-in that has the AI capability (`corfedo:ai:invoke`), `client.ai` sends
-messages to Corfedo AI and streams its runs:
+With an API key that has the **Ask Corfedo AI** permission, or a browser sign-in with the
+`corfedo:ai:invoke` scope, `client.ai` sends messages to Corfedo AI and streams its runs:
 
 ```python
 from corfedo.models import SendAiMessage
 
-async with client.ai.stream(SendAiMessage(text="How are shards selected?")) as run:
+async with client.ai.stream(SendAiMessage(text="How are failed payments retried?")) as run:
     async for event in run:
         if event.type == "text.delta":
             print(event.text, end="")
 print(run.answer)
 ```
 
-Streamed text is provisional; the answer comes from the run's completion. A dropped connection is
+Streamed text is for display and can change before the run ends. Use `run.answer` as the answer. A dropped connection is
 recovered inside the call. Corfedo AI is also a chat model for LangChain and Pydantic AI. The
 conversation lives in Corfedo, so each call sends only the new message or the results of client
 tools:
@@ -106,12 +110,12 @@ tools:
 from corfedo.langchain import ChatCorfedo
 from corfedo.pydantic_ai import CorfedoModel, CorfedoModelSettings
 
-answer = await ChatCorfedo(client=client).ainvoke("How are shards selected?")
+answer = await ChatCorfedo(client=client).ainvoke("How are failed payments retried?")
 agent = Agent(CorfedoModel(client), model_settings=CorfedoModelSettings(corfedo_tools=["search_code"]))
 ```
 
 Sampling settings, system prompts and content other than text are rejected with
-`CorfedoUnsupportedInputError`. The profile owns them.
+`CorfedoUnsupportedInputError`. An administrator sets them in the Corfedo AI profile for API access.
 
 More examples, including OpenAI Agents and Anthropic tool use, are in [`examples/`](https://github.com/corfedo/corfedo-python-sdk/tree/main/examples).
 
