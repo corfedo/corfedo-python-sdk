@@ -32,8 +32,8 @@ pip install 'corfedo[langchain]'       # LangChain tools and chat model (corfedo
 
 ## Quick start
 
-In your Corfedo workspace, open **Connect** › **Manage connections**, select **Create API key** and download its key
-file. Set `CORFEDO_API_KEY_FILE` to its path. In a script, run the examples inside an `async def main()` with
+In your Corfedo workspace, open **Connect** › **Manage connections**, select **Create API key** with the **Search and read code** permission
+and download its key file. Set `CORFEDO_API_KEY_FILE` to its path. In a script, run the examples inside an `async def main()` with
 `asyncio.run(main())`.
 
 ```python
@@ -81,15 +81,15 @@ agent = Agent(model, toolsets=[CorfedoToolset(client)])
 
 `corfedo.langchain.get_corfedo_tools(client)` returns LangChain structured tools for
 `create_agent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
-that a run of `*` in returned code is a masked credential.
+that masked credentials appear as a run of `*`.
 Tools return JSON text; tool failures are `CorfedoToolError`s whose messages are safe to
 show to the model. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
-`definitions` to the model and its tool calls to `execute`. 
+`definitions` to the model and its tool calls to `execute`.
 
 ## Ask Corfedo AI
 
-With an API key that has the **Ask Corfedo AI** permission, or a browser sign-in with the
-`corfedo:ai:invoke` scope, `client.ai` sends messages to Corfedo AI and streams its runs:
+With an API key that also has the **Ask Corfedo AI** permission, or a browser sign-in with the
+`corfedo:ai:invoke` and `corfedo:repositories:code:read` scopes, `client.ai` sends messages to Corfedo AI and streams its runs:
 
 ```python
 from corfedo.models import SendAiMessage
@@ -101,12 +101,13 @@ async with client.ai.stream(SendAiMessage(text="How are failed payments retried?
 print(run.answer)
 ```
 
-Streamed text is for display and can change before the run ends. Use `run.answer` as the answer. A dropped connection is
-recovered inside the call. Corfedo AI is also a chat model for LangChain and Pydantic AI. The
+Streamed text is for display and can change before the run ends. Use `run.answer` as the answer. The call reconnects after a
+dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain and Pydantic AI. The
 conversation lives in Corfedo, so each call sends only the new message or the results of client
 tools:
 
 ```python
+from pydantic_ai import Agent
 from corfedo.langchain import ChatCorfedo
 from corfedo.pydantic_ai import CorfedoModel, CorfedoModelSettings
 
@@ -114,8 +115,9 @@ answer = await ChatCorfedo(client=client).ainvoke("How are failed payments retri
 agent = Agent(CorfedoModel(client), model_settings=CorfedoModelSettings(corfedo_tools=["search_code"]))
 ```
 
-Sampling settings, system prompts and content other than text are rejected with
-`CorfedoUnsupportedInputError`. An administrator sets them in the Corfedo AI profile for API access.
+Messages are text. Sampling settings, system prompts and other content are rejected with
+`CorfedoUnsupportedInputError`. An administrator sets sampling and instructions in the Corfedo AI profile for API
+access.
 
 More examples, including OpenAI Agents and Anthropic tool use, are in [`examples/`](https://github.com/corfedo/corfedo-python-sdk/tree/main/examples).
 
