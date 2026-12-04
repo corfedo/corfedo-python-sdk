@@ -3,7 +3,7 @@
 All notable changes to the `corfedo` distribution. Versions follow PEP 440; each release is tagged
 `v<version>`.
 
-## Unreleased
+## 0.0.4
 
 - Adapter for AgentScope (`corfedo[agentscope]`): `corfedo.agentscope.get_corfedo_tools` returns Corfedo's tools for
   an AgentScope toolkit. `CorfedoChatModel` makes Corfedo AI an AgentScope chat model, and an agent's later replies

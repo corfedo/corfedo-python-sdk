@@ -1,6 +1,6 @@
 [project]
 name = "corfedo"
-version = "0.0.3"
+version = "0.0.4"
 description = "Python client and AI tools for Corfedo code search."
 readme = "README.md"
 license = "Apache-2.0"
