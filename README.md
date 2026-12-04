@@ -86,12 +86,13 @@ agent = Agent(model, toolsets=[CorfedoToolset(client)])
 ```
 
 `corfedo.langchain.get_corfedo_tools(client)` returns LangChain structured tools for
-`create_agent`, `corfedo.agent_framework.get_corfedo_tools(client)` returns Agent Framework function tools, and
-`get_corfedo_tools` in `corfedo.agentscope` and `corfedo.trpc_agent` returns tools for an AgentScope `Toolkit` or a
-tRPC-Agent `LlmAgent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt or instruction so the model
+`create_agent`, `corfedo.agent_framework.get_corfedo_tools(client)` returns Agent Framework function tools,
+`corfedo.agentscope.get_corfedo_tools(client)` returns tools you add to an AgentScope `Toolkit` with
+`await toolkit.add_tool(tool)`, and `corfedo.trpc_agent.get_corfedo_tools(client)` returns tools for a tRPC-Agent
+`LlmAgent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt or instruction so the model
 knows that masked credentials appear as a run of `*`.
-Tools return JSON text, and a failed call gives the model a message that is safe to show it. A failure the model
-can't fix, such as an expired API key, ends the run where the framework allows it. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
+Tools return JSON text. A failed call returns an error message you don't need to filter before the model reads it. A
+failure the model can't fix, such as an expired API key, ends the run with an error. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
 `definitions` to the model and its tool calls to `execute`.
 
 ## Ask Corfedo AI
@@ -110,8 +111,8 @@ print(run.answer)
 ```
 
 Streamed text is for display and can change before the run ends. Use `run.answer` as the answer. The call reconnects after a
-dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain, Pydantic AI, AgentScope and tRPC-Agent, and a chat client for Agent
-Framework. The
+dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain, Pydantic AI and AgentScope, a model for tRPC-Agent, and a chat client
+for Agent Framework. The
 conversation lives in Corfedo, so each call sends only the new message or the results of client
 tools:
 
@@ -136,10 +137,13 @@ Turns in one session continue one conversation. A failure arrives as an event wh
 `corfedo_`.
 
 Messages are text. Sampling settings, system prompts and other content are rejected with
-`CorfedoUnsupportedInputError`, or in tRPC-Agent with an event whose `error_code` is `corfedo_unsupported_input`. So
-is a history whose latest answer came from another model or was added by the framework, such as a retry note. To
-continue that conversation without those turns, set the `conversation_id` option to the conversation the error
-names. An administrator sets sampling and instructions in the Corfedo AI profile for API
+`CorfedoUnsupportedInputError`, or in tRPC-Agent with an event whose `error_code` is `corfedo_unsupported_input`.
+
+A history whose latest answer came from another model, or that the framework added, such as LangChain's
+`ModelRetryMiddleware` note after a failed call, is rejected the same way. To continue the conversation the error names
+without that answer, set its ID as the conversation option: `corfedo={"conversation_id": ...}` in LangChain,
+`corfedo_conversation_id` in Pydantic AI, `conversation_id` in Agent Framework, or
+`options={"conversation_id": ...}` on the AgentScope or tRPC-Agent model. An administrator sets sampling and instructions in the Corfedo AI profile for API
 access.
 
 More examples, including OpenAI Agents, Anthropic tool use, an Agent Framework session, an AgentScope agent and a

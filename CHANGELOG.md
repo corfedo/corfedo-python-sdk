@@ -13,10 +13,11 @@ All notable changes to the `corfedo` distribution. Versions follow PEP 440; each
   Failures arrive as error events with `corfedo_` error codes. The `agentscope` and `trpc-agent` extras cannot be
   installed in the same environment.
 - Breaking: the Corfedo AI chat models of every framework adapter reject a history whose latest assistant message came
-  from another model or was added by the framework, with `CorfedoUnsupportedInputError` (in tRPC-Agent, a
-  `corfedo_unsupported_input` event). To continue the conversation the error names without those turns, set the
-  `conversation_id` option. Before, such a call continued the conversation without telling you that those turns were
-  left out.
+  from another model or that the framework added, with `CorfedoUnsupportedInputError` (in tRPC-Agent, a
+  `corfedo_unsupported_input` event). To continue the conversation the error names without that message, set its ID as
+  the conversation option: `corfedo={"conversation_id": ...}` in LangChain, `corfedo_conversation_id` in Pydantic AI,
+  `conversation_id` in Agent Framework. Before, such a call continued the conversation without telling you that those
+  turns were left out.
 
 ## 0.0.3
 
