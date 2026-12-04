@@ -194,7 +194,7 @@ async def test_input_it_cannot_send_is_rejected_before_sending_anything() -> Non
     cases: list[tuple[str, list[BaseMessage] | str, dict[str, Any]]] = [
         ("system message", [SystemMessage("Be brief."), HumanMessage("q")], {}),
         ("messages", [HumanMessage("a"), HumanMessage("b")], {}),
-        ("messages", [HumanMessage("a"), AIMessage("b"), HumanMessage("c")], {}),
+        ("assistant message", [HumanMessage("a"), AIMessage("b"), HumanMessage("c")], {}),
         ("user message content", [image], {}),
         ("stop", "q", {"stop": ["\n"]}),
         ("tool_choice", "q", {"tool_choice": "any"}),

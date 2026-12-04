@@ -145,7 +145,8 @@ class CorfedoChatClient(
     The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of
     the pending turn. The conversation is named by the ``conversation_id`` option, which an agent session keeps, or by
     the ``corfedo`` additional properties of the history's latest assistant message; without either the input must be
-    one user message, which starts a conversation. Corfedo inputs come from ``CorfedoChatClientOptions``.
+    one user message, which starts a conversation. A history whose latest assistant message came from another model
+    is rejected. Corfedo inputs come from ``CorfedoChatClientOptions``.
 
     Function tools become client tools that the function invocation layer runs; Corfedo's own tool calls run in
     Corfedo and are not returned. ``response_format`` asks for a structured answer, which a stream returns once after

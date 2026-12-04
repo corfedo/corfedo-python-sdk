@@ -3,6 +3,12 @@
 All notable changes to the `corfedo` distribution. Versions follow PEP 440; each release is tagged
 `v<version>`.
 
+## Unreleased
+
+- The chat models of every framework adapter reject a history whose latest assistant message came from another model,
+  so the history and the conversation in Corfedo hold the same turns. Before, such a call continued the conversation
+  without the other model's turns.
+
 ## 0.0.3
 
 - Adapter for Microsoft Agent Framework (`corfedo[agent-framework]`): `corfedo.agent_framework.get_corfedo_tools`

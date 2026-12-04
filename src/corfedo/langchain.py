@@ -116,9 +116,10 @@ class ChatCorfedo(BaseChatModel):
     The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of
     the pending turn. The conversation is named by the ``conversation_id`` Corfedo option or by the
     ``response_metadata["corfedo"]`` of the history's latest AI message; without either the input must be one user
-    message, which starts a conversation. Corfedo options (``CorfedoChatOptions``) come from the ``corfedo`` call
-    argument and from ``configurable["corfedo"]`` of the run configuration, which reaches calls made inside agents
-    and graphs; the call argument takes precedence per field.
+    message, which starts a conversation. A history whose latest AI message came from another model is rejected.
+    Corfedo options (``CorfedoChatOptions``) come from the ``corfedo`` call argument and from
+    ``configurable["corfedo"]`` of the run configuration, which reaches calls made inside agents and graphs; the call
+    argument takes precedence per field.
 
     ``bind_tools`` declares client tools the caller runs. Corfedo's own tool calls run in Corfedo and are not
     returned. ``with_structured_output`` asks for a structured answer, which a stream returns once after the run

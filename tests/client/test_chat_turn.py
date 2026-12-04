@@ -89,7 +89,7 @@ def test_a_continued_conversation_sends_only_the_new_message_or_the_trailing_too
         AssistantMessage(CONVERSATION),
         unread,
         UserMessage("b"),
-        AssistantMessage(None),
+        AssistantMessage(CONVERSATION),
         results(first),
         results(second),
     )
@@ -99,7 +99,7 @@ def test_a_continued_conversation_sends_only_the_new_message_or_the_trailing_too
 def test_prompts_that_cannot_be_sent_are_unsupported() -> None:
     assert unsupported(lambda: turn()) == "messages"
     assert unsupported(lambda: turn(UserMessage("a"), UserMessage("b"))) == "messages"
-    assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(None), UserMessage("b"))) == "messages"
+    assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(None), UserMessage("b"))) == "assistant message"
     assert unsupported(lambda: turn(UserMessage(None))) == "user message content"
     assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(CONVERSATION))) == "assistant message"
     assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(CONVERSATION), results())) == "tool message"
@@ -108,6 +108,14 @@ def test_prompts_that_cannot_be_sent_are_unsupported() -> None:
         unsupported(lambda: turn(UserMessage("a"), AssistantMessage(CONVERSATION), UserMessage("b"), options=other))
         == "conversation_id"
     )
+
+
+def test_a_latest_assistant_message_from_another_model_is_unsupported() -> None:
+    switched = (UserMessage("a"), AssistantMessage(CONVERSATION), UserMessage("b"), AssistantMessage(None))
+    assert unsupported(lambda: turn(*switched, UserMessage("c"))) == "assistant message"
+    pinned = ChatOptions(conversation_id=CONVERSATION)
+    assert unsupported(lambda: turn(*switched, UserMessage("c"), options=pinned)) == "assistant message"
+    assert unsupported(lambda: turn(*switched, results(AiToolResult(call_id=CALL, output="x")))) == "assistant message"
 
 
 def test_metadata_names_the_conversation_and_ignores_malformed_ids() -> None:

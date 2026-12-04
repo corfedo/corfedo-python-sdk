@@ -211,15 +211,21 @@ def read_turn(request: ChatRequest) -> ChatTurn:
     """Decides what a call sends.
 
     Without a conversation identity the prompt must be exactly one user message. With one, from the options or from
-    the metadata of the history's latest message that carries it, the prompt ends with the new user message or with
-    the results of the pending turn's calls; earlier messages are the conversation's history in Corfedo and are not
-    sent.
+    the metadata of the history's latest assistant message, the prompt ends with the new user message or with the
+    results of the pending turn's calls; earlier messages are the conversation's history in Corfedo and are not sent.
+    The history's latest assistant message must be one Corfedo returned, so that the history and the conversation in
+    Corfedo hold the same turns.
     """
     messages = request.messages
     option = request.options.conversation_id if request.options is not None else None
     history: UUID | None = None
     for message in reversed(messages):
-        if isinstance(message, AssistantMessage) and message.conversation_id is not None:
+        if isinstance(message, AssistantMessage):
+            if message.conversation_id is None:
+                raise unsupported(
+                    "assistant message",
+                    "The latest assistant message must come from Corfedo to continue its conversation.",
+                )
             history = message.conversation_id
             break
     if option is not None and history is not None and option != history:
