@@ -33,8 +33,8 @@ pip install 'corfedo[agentscope]'      # AgentScope tools and chat model (corfed
 pip install 'corfedo[trpc-agent]'      # tRPC-Agent tools and model (corfedo.trpc_agent)
 ```
 
-`agentscope` and `trpc-agent` need different versions of a shared dependency, so install them in separate
-environments.
+The `agentscope` and `trpc-agent` extras can't be installed in the same environment. Use a separate environment for
+each.
 
 ## Quick start
 
@@ -88,10 +88,10 @@ agent = Agent(model, toolsets=[CorfedoToolset(client)])
 `corfedo.langchain.get_corfedo_tools(client)` returns LangChain structured tools for
 `create_agent`, `corfedo.agent_framework.get_corfedo_tools(client)` returns Agent Framework function tools, and
 `get_corfedo_tools` in `corfedo.agentscope` and `corfedo.trpc_agent` returns tools for an AgentScope `Toolkit` or a
-tRPC-Agent `LlmAgent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
-that masked credentials appear as a run of `*`.
-Tools return JSON text; tool failures are `CorfedoToolError`s whose messages are safe to
-show to the model. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
+tRPC-Agent `LlmAgent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt or instruction so the model
+knows that masked credentials appear as a run of `*`.
+Tools return JSON text, and a failed call gives the model a message that is safe to show it. A failure the model
+can't fix, such as an expired API key, ends the run where the framework allows it. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
 `definitions` to the model and its tool calls to `execute`.
 
 ## Ask Corfedo AI
@@ -110,7 +110,8 @@ print(run.answer)
 ```
 
 Streamed text is for display and can change before the run ends. Use `run.answer` as the answer. The call reconnects after a
-dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain and Pydantic AI, and a chat client for Agent Framework. The
+dropped connection for up to 30 seconds. Corfedo AI is also a chat model for LangChain, Pydantic AI, AgentScope and tRPC-Agent, and a chat client for Agent
+Framework. The
 conversation lives in Corfedo, so each call sends only the new message or the results of client
 tools:
 
@@ -127,12 +128,18 @@ In Agent Framework, use `corfedo.agent_framework.CorfedoChatClient(client)` as t
 session continue one conversation.
 
 In AgentScope, use `corfedo.agentscope.CorfedoChatModel(client)` as the agent's model, and create the agent with
-`system_prompt=""` and `InjectionConfig(inject_runtime_state=False)`. In tRPC-Agent, use
-`corfedo.trpc_agent.CorfedoModel(client)` as the model of an `LlmAgent` without an `instruction`. A session continues
-one conversation. tRPC-Agent reports a failure as an event whose `error_code` starts with `corfedo_`.
+`system_prompt=""` and `InjectionConfig(inject_runtime_state=False)`. An agent's later replies continue its
+conversation.
+
+In tRPC-Agent, use `corfedo.trpc_agent.CorfedoModel(client)` as the model of an `LlmAgent` without an `instruction`.
+Turns in one session continue one conversation. A failure arrives as an event whose `error_code` starts with
+`corfedo_`.
 
 Messages are text. Sampling settings, system prompts and other content are rejected with
-`CorfedoUnsupportedInputError`, and so is a history whose latest answer came from another model. An administrator sets sampling and instructions in the Corfedo AI profile for API
+`CorfedoUnsupportedInputError`, or in tRPC-Agent with an event whose `error_code` is `corfedo_unsupported_input`. So
+is a history whose latest answer came from another model or was added by the framework, such as a retry note. To
+continue that conversation without those turns, set the `conversation_id` option to the conversation the error
+names. An administrator sets sampling and instructions in the Corfedo AI profile for API
 access.
 
 More examples, including OpenAI Agents, Anthropic tool use, an Agent Framework session, an AgentScope agent and a
@@ -140,7 +147,7 @@ tRPC-Agent session, are in [`examples/`](https://github.com/corfedo/corfedo-pyth
 
 ## Documentation
 
-- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/), [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) and [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/), [AgentScope](https://docs.corfedo.ai/connect/frameworks/agentscope/) and [tRPC-Agent](https://docs.corfedo.ai/connect/frameworks/trpc-agent/) on docs.corfedo.ai
+- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/), [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/), [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/), [AgentScope](https://docs.corfedo.ai/connect/frameworks/agentscope/) and [tRPC-Agent](https://docs.corfedo.ai/connect/frameworks/trpc-agent/) on docs.corfedo.ai
 - [API keys](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/api-keys.md) and [authentication](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/authentication.md)
 - [Changelog](https://github.com/corfedo/corfedo-python-sdk/blob/main/CHANGELOG.md)
 
