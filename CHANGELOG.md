@@ -5,6 +5,13 @@ All notable changes to the `corfedo` distribution. Versions follow PEP 440; each
 
 ## Unreleased
 
+- Adapter for AgentScope (`corfedo[agentscope]`): `corfedo.agentscope.get_corfedo_tools` returns Corfedo's tools for
+  an AgentScope toolkit. `CorfedoChatModel` makes Corfedo AI an AgentScope chat model, and an agent's later replies
+  continue its conversation.
+- Adapter for tRPC-Agent (`corfedo[trpc-agent]`): `corfedo.trpc_agent.get_corfedo_tools` returns Corfedo's tools for
+  a tRPC-Agent agent. `CorfedoModel` makes Corfedo AI a tRPC-Agent model, and a session continues one conversation.
+  Failures arrive as error events with `corfedo_` error codes. The `agentscope` and `trpc-agent` extras cannot be
+  installed in the same environment.
 - The chat models of every framework adapter reject a history whose latest assistant message came from another model,
   so the history and the conversation in Corfedo hold the same turns. Before, such a call continued the conversation
   without the other model's turns.

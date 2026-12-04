@@ -19,8 +19,8 @@
 
 [Corfedo](https://corfedo.ai) is a self-hosted code search and AI service. It indexes the repositories you choose
 across your code hosts and answers searches and questions across them, for people and coding agents.
-This repository holds the async Python client for its public HTTP API, with optional LangChain, Pydantic AI and
-Microsoft Agent Framework integrations. Python 3.11 or later.
+This repository holds the async Python client for its public HTTP API, with optional LangChain, Pydantic AI,
+Microsoft Agent Framework, AgentScope and tRPC-Agent integrations. Python 3.11 or later.
 
 ## Install
 
@@ -29,7 +29,12 @@ pip install corfedo                    # client and framework-neutral tools
 pip install 'corfedo[pydantic-ai]'     # Pydantic AI toolset and model (corfedo.pydantic_ai)
 pip install 'corfedo[langchain]'       # LangChain tools and chat model (corfedo.langchain)
 pip install 'corfedo[agent-framework]' # Agent Framework tools and chat client (corfedo.agent_framework)
+pip install 'corfedo[agentscope]'      # AgentScope tools and chat model (corfedo.agentscope)
+pip install 'corfedo[trpc-agent]'      # tRPC-Agent tools and model (corfedo.trpc_agent)
 ```
+
+`agentscope` and `trpc-agent` need different versions of a shared dependency, so install them in separate
+environments.
 
 ## Quick start
 
@@ -81,7 +86,9 @@ agent = Agent(model, toolsets=[CorfedoToolset(client)])
 ```
 
 `corfedo.langchain.get_corfedo_tools(client)` returns LangChain structured tools for
-`create_agent`, and `corfedo.agent_framework.get_corfedo_tools(client)` returns Agent Framework function tools. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
+`create_agent`, `corfedo.agent_framework.get_corfedo_tools(client)` returns Agent Framework function tools, and
+`get_corfedo_tools` in `corfedo.agentscope` and `corfedo.trpc_agent` returns tools for an AgentScope `Toolkit` or a
+tRPC-Agent `LlmAgent`. Optionally add `corfedo.tools.INSTRUCTIONS` to the system prompt so the model knows
 that masked credentials appear as a run of `*`.
 Tools return JSON text; tool failures are `CorfedoToolError`s whose messages are safe to
 show to the model. Other frameworks and provider SDKs use `CorfedoTools` directly: pass its
@@ -119,15 +126,21 @@ agent = Agent(CorfedoModel(client), model_settings=CorfedoModelSettings(corfedo_
 In Agent Framework, use `corfedo.agent_framework.CorfedoChatClient(client)` as the agent's client. Runs in one agent
 session continue one conversation.
 
+In AgentScope, use `corfedo.agentscope.CorfedoChatModel(client)` as the agent's model, and create the agent with
+`system_prompt=""` and `InjectionConfig(inject_runtime_state=False)`. In tRPC-Agent, use
+`corfedo.trpc_agent.CorfedoModel(client)` as the model of an `LlmAgent` without an `instruction`. A session continues
+one conversation. tRPC-Agent reports a failure as an event whose `error_code` starts with `corfedo_`.
+
 Messages are text. Sampling settings, system prompts and other content are rejected with
-`CorfedoUnsupportedInputError`. An administrator sets sampling and instructions in the Corfedo AI profile for API
+`CorfedoUnsupportedInputError`, and so is a history whose latest answer came from another model. An administrator sets sampling and instructions in the Corfedo AI profile for API
 access.
 
-More examples, including OpenAI Agents, Anthropic tool use and an Agent Framework session, are in [`examples/`](https://github.com/corfedo/corfedo-python-sdk/tree/main/examples).
+More examples, including OpenAI Agents, Anthropic tool use, an Agent Framework session, an AgentScope agent and a
+tRPC-Agent session, are in [`examples/`](https://github.com/corfedo/corfedo-python-sdk/tree/main/examples).
 
 ## Documentation
 
-- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/), [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) and [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/) on docs.corfedo.ai
+- [Python SDK guide](https://docs.corfedo.ai/connect/sdks/python/), [LangChain](https://docs.corfedo.ai/connect/frameworks/langchain/), [Pydantic AI](https://docs.corfedo.ai/connect/frameworks/pydantic-ai/) and [Agent Framework](https://docs.corfedo.ai/connect/frameworks/agent-framework/), [AgentScope](https://docs.corfedo.ai/connect/frameworks/agentscope/) and [tRPC-Agent](https://docs.corfedo.ai/connect/frameworks/trpc-agent/) on docs.corfedo.ai
 - [API keys](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/api-keys.md) and [authentication](https://github.com/corfedo/corfedo-python-sdk/blob/main/docs/authentication.md)
 - [Changelog](https://github.com/corfedo/corfedo-python-sdk/blob/main/CHANGELOG.md)
 
