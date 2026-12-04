@@ -186,8 +186,8 @@ async def test_an_interrupted_reply_keeps_the_conversation() -> None:
     assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Two?")
 
 
-async def test_hints_before_the_latest_answer_are_not_read() -> None:
-    client, requests = ai_client([stream(STARTED + completed(1, "Second."))])
+async def test_only_hints_a_call_would_send_are_rejected() -> None:
+    client, requests = ai_client([stream(STARTED + completed(1, "Second.")), stream(STARTED + completed(1, "Third."))])
     answer = ThinkingBlock.model_validate({"thinking": "", "corfedo": {"conversation_id": str(CONVERSATION)}})
     history = [
         message("system", ""),
@@ -200,12 +200,14 @@ async def test_hints_before_the_latest_answer_are_not_read() -> None:
     response = await CorfedoChatModel(client, stream=False)(history)
     assert isinstance(response, ChatResponse)
     assert [block.text for block in response.content if isinstance(block, TextBlock)] == ["Second."]
+    hint = Msg(name="a", role="assistant", content=[HintBlock(hint="x")])
     with pytest.raises(CorfedoUnsupportedInputError) as caught:
-        await CorfedoChatModel(client, stream=False)(
-            [*history, Msg(name="a", role="assistant", content=[HintBlock(hint="x")])]
-        )
+        await CorfedoChatModel(client, stream=False)([*history, hint])
     assert caught.value.input == "hint"
-    assert len(requests) == 1
+    # A reply that failed on its hint does not hold back the next one.
+    response = await CorfedoChatModel(client, stream=False)([*history, hint, message("user", "Three?")])
+    assert isinstance(response, ChatResponse)
+    assert [body(r)["text"] for r in requests] == ["Two?", "Three?"]
 
 
 async def test_input_it_cannot_send_is_rejected_before_sending_anything() -> None:

@@ -233,9 +233,12 @@ class CorfedoChatClient(
                     contents.append(Content.from_text(answer))
             else:
                 contents.extend(_calls(run))
-            # Update properties stay on the response; a text content carries them into the message's history, joining
-            # the streamed text.
-            contents.append(Content.from_text("", additional_properties=_metadata(run)))
+            # Update properties stay on the response; a content carries them into the message's history. An empty text
+            # content joins the streamed text.
+            if contents:
+                contents[-1].additional_properties = {**contents[-1].additional_properties, **_metadata(run)}
+            else:
+                contents.append(Content.from_text("", additional_properties=_metadata(run)))
             usage = _usage(run)
             if usage is not None:
                 contents.append(Content.from_usage(usage))

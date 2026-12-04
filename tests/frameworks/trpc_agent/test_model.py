@@ -1,10 +1,9 @@
 """The Corfedo model through a tRPC-Agent agent's tool loop and session, against scripted run streams."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import pytest
-from google.genai.types import GenerateContentConfig
+from google.genai.types import GenerateContentConfig, Part
 from pydantic import BaseModel
 from trpc_agent_sdk.agents import LlmAgent  # pyright: ignore[reportMissingTypeStubs]
 from trpc_agent_sdk.context import InvocationContext  # pyright: ignore[reportMissingTypeStubs]
@@ -99,21 +98,13 @@ async def test_a_session_whose_latest_response_came_from_another_model_is_reject
     agent = LlmAgent(name="a", model=corfedo)
     session = Session(agent)
     await session.ask("One?")
-    agent.model = ScriptedModel([*text_parts("Other.")])
+    agent.model = ScriptedModel([Part(text="Other.")])
     await session.ask("Two?")
     agent.model = corfedo
     failed = error(await session.ask("Three?"))
-    assert (failed.error_code, "assistant message" in (failed.error_message or "")) == (
-        "corfedo_unsupported_input",
-        True,
-    )
+    assert failed.error_code == "corfedo_unsupported_input"
+    assert "assistant message" in (failed.error_message or "") and str(CONVERSATION) in (failed.error_message or "")
     assert len(requests) == 1
-
-
-def text_parts(value: str) -> list[Any]:
-    from google.genai.types import Part
-
-    return [Part(text=value)]
 
 
 async def test_tool_failures_are_sent_as_error_results() -> None:

@@ -112,6 +112,19 @@ async def test_a_streamed_answer_names_the_conversation_in_the_history() -> None
     assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Two?")
 
 
+async def test_a_streamed_tool_call_message_carries_the_conversation_without_extra_text() -> None:
+    client, _ = ai_client([stream(FIRST_TURN), stream(SECOND_TURN)])
+    chat = CorfedoChatClient(client)
+    response = chat.get_response([Message("user", [QUESTION])], stream=True, options={"tools": [read_local([])]})
+    messages = (await response.get_final_response()).messages
+    [message] = [m for m in messages if any(content.type == "function_call" for content in m.contents)]
+    assert [(content.type, content.text) for content in message.contents if content.type == "text"] == [
+        ("text", "Reading the file.")
+    ]
+    [call] = [content for content in message.contents if content.type == "function_call"]
+    assert call.additional_properties["corfedo"]["conversation_id"] == str(CONVERSATION)
+
+
 async def test_default_options_and_run_options_layer_per_key() -> None:
     client, requests = ai_client([stream(STARTED + completed(1, "A."))])
     agent = Agent(

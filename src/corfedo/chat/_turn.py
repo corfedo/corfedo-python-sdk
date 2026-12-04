@@ -88,7 +88,7 @@ class ToolMessage:
 
 @dataclass(frozen=True, slots=True)
 class UnsupportedMessage:
-    """Content Corfedo cannot take; rejected only when it is among the turns a call sends."""
+    """Content Corfedo cannot take; rejected only when the call would send it."""
 
     input: str
     reason: str
@@ -220,8 +220,8 @@ def read_turn(request: ChatRequest) -> ChatTurn:
 
     Without a conversation identity the prompt must be exactly one user message. With one, from the options or from
     the metadata of the history's latest assistant message, the prompt ends with the new user message or with the
-    results of the pending turn's calls; earlier messages are the conversation's history in Corfedo and are not sent,
-    and only the messages after the latest assistant message are read.
+    results of the pending turn's calls; earlier messages are the conversation's history in Corfedo and are not sent
+    or checked.
 
     The latest assistant message must be one Corfedo returned, so that the history and the conversation in Corfedo
     hold the same turns. An explicit ``conversation_id`` option continues that conversation anyway, without the turns
@@ -234,16 +234,16 @@ def read_turn(request: ChatRequest) -> ChatTurn:
     if latest is not None:
         history = cast(AssistantMessage, messages[latest]).conversation_id
         if history is None and option is None:
-            raise _foreign(messages[:latest])
+            earlier = (m.conversation_id for m in reversed(messages[:latest]) if isinstance(m, AssistantMessage))
+            raise foreign_answer(next(filter(None, earlier), None))
     if option is not None and history is not None and option != history:
         raise unsupported("conversation_id", "The option names another conversation than the history.")
     conversation = option or history
-    for message in messages[0 if latest is None else latest + 1 :]:
-        if isinstance(message, UnsupportedMessage):
-            raise unsupported(message.input, message.reason)
     if not messages:
         raise unsupported("messages", "Send the new user message.")
     last = messages[-1]
+    if isinstance(last, UnsupportedMessage):
+        raise unsupported(last.input, last.reason)
     structured = request.output_schema is not None
     if conversation is None and (len(messages) != 1 or not isinstance(last, UserMessage)):
         raise unsupported(
@@ -256,8 +256,11 @@ def read_turn(request: ChatRequest) -> ChatTurn:
     if isinstance(last, AssistantMessage):
         raise unsupported("assistant message", "The prompt ends with a user message or with tool results.")
     first = len(messages) - 1
-    while first > 0 and isinstance(messages[first - 1], ToolMessage):
+    while first > 0 and isinstance(messages[first - 1], ToolMessage | UnsupportedMessage):
         first -= 1
+    for message in messages[first:]:
+        if isinstance(message, UnsupportedMessage):
+            raise unsupported(message.input, message.reason)
     results = [
         result for message in messages[first:] if isinstance(message, ToolMessage) for result in message.results()
     ]
@@ -266,18 +269,16 @@ def read_turn(request: ChatRequest) -> ChatTurn:
     return ChatTurn(conversation, None, results, structured)
 
 
-def _foreign(earlier: Sequence[HistoryMessage]) -> CorfedoUnsupportedInputError:
-    """The latest assistant message did not come from Corfedo: another model or the framework wrote it."""
-    for message in reversed(earlier):
-        if isinstance(message, AssistantMessage) and message.conversation_id is not None:
-            return unsupported(
-                "assistant message",
-                "The latest assistant message did not come from Corfedo. Set the conversation_id option to "
-                f"{message.conversation_id} to continue that conversation without the later turns, or start a new "
-                "conversation.",
-            )
+def foreign_answer(conversation: UUID | None) -> CorfedoUnsupportedInputError:
+    """The latest assistant message did not come from Corfedo; ``conversation`` is the one an earlier answer named."""
+    if conversation is None:
+        return unsupported(
+            "assistant message", "The latest assistant message did not come from Corfedo. Start a new conversation."
+        )
     return unsupported(
-        "assistant message", "The latest assistant message did not come from Corfedo. Start a new conversation."
+        "assistant message",
+        "The latest assistant message did not come from Corfedo. Set the conversation_id option to "
+        f"{conversation} to continue that conversation without the later turns, or start a new conversation.",
     )
 
 

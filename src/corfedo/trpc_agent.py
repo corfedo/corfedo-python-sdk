@@ -52,6 +52,7 @@ from .chat._turn import (
     call_id,
     finish_metadata,
     follow_turn,
+    foreign_answer,
     metadata_conversation,
     open_turn,
     read_chat_options,
@@ -263,6 +264,8 @@ def _name_conversation(
     for index in responses:
         history[index] = AssistantMessage(known)
     if responses and not latest:
+        if options is None or options.conversation_id is None:
+            raise foreign_answer(known)
         history[responses[-1]] = AssistantMessage(None)
     if latest and not responses and (options is None or options.conversation_id is None):
         # A failed first run named the conversation, and the contents hold no response yet.

@@ -126,11 +126,14 @@ def test_a_latest_assistant_message_from_another_model_is_unsupported_unless_the
     assert (sent.conversation_id, sent.text) == (OTHER, "c")
 
 
-def test_only_the_turns_after_the_latest_assistant_message_are_checked() -> None:
+def test_only_what_a_call_sends_is_checked() -> None:
     hint = UnsupportedMessage("hint", "Instructions are the profile's.")
-    sent = turn(UserMessage("a"), hint, AssistantMessage(CONVERSATION), UserMessage("b"))
-    assert sent.text == "b"
-    assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(CONVERSATION), hint, UserMessage("b"))) == "hint"
+    answered = (UserMessage("a"), AssistantMessage(CONVERSATION))
+    assert turn(UserMessage("a"), hint, AssistantMessage(CONVERSATION), UserMessage("b")).text == "b"
+    assert turn(*answered, hint, UserMessage("b")).text == "b"
+    assert unsupported(lambda: turn(*answered, UserMessage("b"), hint)) == "hint"
+    result = results(AiToolResult(call_id=CALL, output="x"))
+    assert unsupported(lambda: turn(*answered, result, hint, result)) == "hint"
 
 
 def test_metadata_names_the_conversation_and_ignores_malformed_ids() -> None:
