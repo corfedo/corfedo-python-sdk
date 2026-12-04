@@ -32,7 +32,7 @@ def main() -> None:
         )
         for variant, requirement in (
             ("base", str(wheel)),
-            ("extras", f"{wheel}[pydantic-ai,langchain,agent-framework]"),
+            ("extras", f"{wheel}[pydantic-ai,langchain,agent-framework,agentscope]"),
         ):
             venv = directory / variant
             run("uv", "venv", "--quiet", venv)

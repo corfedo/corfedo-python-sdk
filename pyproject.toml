@@ -37,6 +37,9 @@ langchain = [
 agent-framework = [
     "agent-framework-core>=1.26,<2",
 ]
+agentscope = [
+    "agentscope>=2.0.12,<3",
+]
 
 [dependency-groups]
 dev = [

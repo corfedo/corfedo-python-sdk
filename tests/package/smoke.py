@@ -62,6 +62,7 @@ def missing_extras() -> None:
         ("corfedo.pydantic_ai", "pydantic-ai"),
         ("corfedo.langchain", "langchain"),
         ("corfedo.agent_framework", "agent-framework"),
+        ("corfedo.agentscope", "agentscope"),
     ):
         try:
             __import__(module)
@@ -73,7 +74,7 @@ def missing_extras() -> None:
 
 async def extras() -> None:
     import corfedo
-    from corfedo import agent_framework
+    from corfedo import agent_framework, agentscope
     from corfedo.langchain import get_corfedo_tools
     from corfedo.pydantic_ai import CorfedoToolset
 
@@ -82,6 +83,7 @@ async def extras() -> None:
             assert len(CorfedoToolset(client).tools) == 9
             assert len(get_corfedo_tools(client)) == 9
             assert len(agent_framework.get_corfedo_tools(client)) == 9
+            assert len(agentscope.get_corfedo_tools(client)) == 9
 
 
 if __name__ == "__main__":
