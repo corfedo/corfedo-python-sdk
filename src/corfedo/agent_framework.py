@@ -142,11 +142,12 @@ class CorfedoChatClient(
 ):
     """Corfedo's agent as a stateful Agent Framework chat client for a consumer-owned client. Creation performs no I/O.
 
-    The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of
-    the pending turn. The conversation is named by the ``conversation_id`` option, which an agent session keeps, or by
-    the ``corfedo`` additional properties of the history's latest assistant message; without either the input must be
-    one user message, which starts a conversation. A history whose latest assistant message came from another model
-    is rejected. Corfedo inputs come from ``CorfedoChatClientOptions``.
+    The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of the
+    pending turn. The conversation is named by the ``conversation_id`` option, which an agent session keeps, or by the
+    ``corfedo`` additional properties of the history's latest assistant message; without either the input must be one
+    user message, which starts a conversation. A history whose latest assistant message came from another model or the
+    framework is rejected unless the ``conversation_id`` option names the conversation. Corfedo inputs come from
+    ``CorfedoChatClientOptions``.
 
     Function tools become client tools that the function invocation layer runs; Corfedo's own tool calls run in
     Corfedo and are not returned. ``response_format`` asks for a structured answer, which a stream returns once after
@@ -232,6 +233,9 @@ class CorfedoChatClient(
                     contents.append(Content.from_text(answer))
             else:
                 contents.extend(_calls(run))
+            # Update properties stay on the response; a text content carries them into the message's history, joining
+            # the streamed text.
+            contents.append(Content.from_text("", additional_properties=_metadata(run)))
             usage = _usage(run)
             if usage is not None:
                 contents.append(Content.from_usage(usage))
@@ -323,7 +327,10 @@ def _history(message: Message) -> list[HistoryMessage]:
         case "user":
             return [UserMessage(_text(message.contents))]
         case "assistant":
-            return [AssistantMessage(metadata_conversation(message.additional_properties.get("corfedo")))]
+            marked = [message.additional_properties, *(content.additional_properties for content in message.contents)]
+            return [
+                AssistantMessage(next(filter(None, (metadata_conversation(m.get("corfedo")) for m in marked)), None))
+            ]
         case "tool":
             return [ToolMessage(lambda: [_result(content) for content in message.contents])]
         case "system":

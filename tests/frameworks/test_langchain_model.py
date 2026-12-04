@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from langchain.agents import create_agent  # pyright: ignore[reportUnknownVariableType]
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
@@ -184,6 +185,27 @@ async def test_a_run_that_ends_without_an_answer_fails_with_its_outcome() -> Non
     with pytest.raises(CorfedoRunError) as caught:
         await ChatCorfedo(client=client).ainvoke("q")
     assert (caught.value.outcome, caught.value.run_id) == ("costCapReached", RUN)
+
+
+async def test_a_note_the_framework_added_needs_the_conversation_named_to_continue() -> None:
+    client, requests = ai_client([stream(STARTED + completed(1, "Second."))])
+    model = ChatCorfedo(client=client)
+    answer = AIMessage(content="First.", response_metadata={"corfedo": {"conversation_id": str(CONVERSATION)}})
+    # As a retry middleware adds after a failed call.
+    history = [
+        HumanMessage("One?"),
+        answer,
+        HumanMessage("Two?"),
+        AIMessage("Model call failed."),
+        HumanMessage("Three?"),
+    ]
+    with pytest.raises(CorfedoUnsupportedInputError) as caught:
+        await model.ainvoke(history)
+    assert caught.value.input == "assistant message" and str(CONVERSATION) in str(caught.value)
+    named: RunnableConfig = {"configurable": {"corfedo": {"conversation_id": str(CONVERSATION)}}}
+    assert (await model.ainvoke(history, named)).content == "Second."
+    sent = body(requests[0])
+    assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Three?")
 
 
 async def test_input_it_cannot_send_is_rejected_before_sending_anything() -> None:

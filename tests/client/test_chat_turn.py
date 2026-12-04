@@ -10,7 +10,9 @@ from corfedo.chat._turn import (
     ChatOptions,
     ChatRequest,
     ChatTurn,
+    HistoryMessage,
     ToolMessage,
+    UnsupportedMessage,
     UserMessage,
     finish_metadata,
     metadata_conversation,
@@ -69,7 +71,7 @@ def results(*items: AiToolResult) -> ToolMessage:
     return ToolMessage(lambda: list(items))
 
 
-def turn(*messages: UserMessage | AssistantMessage | ToolMessage, options: ChatOptions | None = None) -> ChatTurn:
+def turn(*messages: HistoryMessage, options: ChatOptions | None = None) -> ChatTurn:
     return read_turn(ChatRequest(messages, options))
 
 
@@ -110,12 +112,25 @@ def test_prompts_that_cannot_be_sent_are_unsupported() -> None:
     )
 
 
-def test_a_latest_assistant_message_from_another_model_is_unsupported() -> None:
+def test_a_latest_assistant_message_from_another_model_is_unsupported_unless_the_option_names_the_conversation() -> (
+    None
+):
     switched = (UserMessage("a"), AssistantMessage(CONVERSATION), UserMessage("b"), AssistantMessage(None))
-    assert unsupported(lambda: turn(*switched, UserMessage("c"))) == "assistant message"
-    pinned = ChatOptions(conversation_id=CONVERSATION)
-    assert unsupported(lambda: turn(*switched, UserMessage("c"), options=pinned)) == "assistant message"
+    with pytest.raises(CorfedoUnsupportedInputError) as caught:
+        turn(*switched, UserMessage("c"))
+    assert caught.value.input == "assistant message" and str(CONVERSATION) in str(caught.value)
     assert unsupported(lambda: turn(*switched, results(AiToolResult(call_id=CALL, output="x")))) == "assistant message"
+    assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(None), UserMessage("b"))) == "assistant message"
+    pinned = ChatOptions(conversation_id=OTHER)
+    sent = turn(*switched, UserMessage("c"), options=pinned)
+    assert (sent.conversation_id, sent.text) == (OTHER, "c")
+
+
+def test_only_the_turns_after_the_latest_assistant_message_are_checked() -> None:
+    hint = UnsupportedMessage("hint", "Instructions are the profile's.")
+    sent = turn(UserMessage("a"), hint, AssistantMessage(CONVERSATION), UserMessage("b"))
+    assert sent.text == "b"
+    assert unsupported(lambda: turn(UserMessage("a"), AssistantMessage(CONVERSATION), hint, UserMessage("b"))) == "hint"
 
 
 def test_metadata_names_the_conversation_and_ignores_malformed_ids() -> None:

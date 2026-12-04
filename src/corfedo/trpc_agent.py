@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncGenerator, Iterable, Mapping
+from dataclasses import replace
 from typing import Any, cast
+from uuid import UUID
 
 try:
     from google.genai.types import (
@@ -116,13 +118,14 @@ def get_corfedo_tools(
 class CorfedoModel(LLMModel):  # pyright: ignore[reportUntypedBaseClass]
     """Corfedo's agent as a stateful tRPC-Agent model for a consumer-owned client. Creation performs no I/O.
 
-    The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of
-    the pending turn. Each response carries the conversation and run IDs, the outcome and the citation map in
-    ``custom_metadata["corfedo"]``, which the session keeps on the agent's event, and the run ID as ``response_id``.
-    The model reads the turns from the session's events. The conversation is named by the ``conversation_id`` option
-    or by the session's latest response, which must be this agent's Corfedo response or failed Corfedo run; a session
-    whose latest response came from another model or agent is rejected. Without either the session must hold one
-    user message, which starts a conversation. ``options`` (``CorfedoChatOptions``) apply to every call.
+    The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of the
+    pending turn. Each response carries the conversation and run IDs, the outcome and the citation map in
+    ``custom_metadata["corfedo"]``, which the session keeps on the agent's event, and the run ID as ``response_id``. The
+    model sends the request's contents as the agent's callbacks left them. The conversation is named by the
+    ``conversation_id`` option or by the session's latest response, which must be this agent's Corfedo response or
+    failed Corfedo run; a session whose latest response came from another model or agent is rejected unless the option
+    names the conversation. Without either the session must hold one user message, which starts a conversation.
+    ``options`` (``CorfedoChatOptions``) apply to every call.
 
     Function tools become client tools that the agent runs; Corfedo's own tool calls run in Corfedo and are not
     returned. An agent's ``output_schema`` without tools asks for a structured answer. Answers come from the run's
@@ -228,29 +231,43 @@ def _read(request: LlmRequest, ctx: InvocationContext | None, options: ChatOptio
         ):
             raise unsupported("tool", "Only function declarations the agent runs can be declared.")
         clients.extend(_client_tool(declaration) for declaration in tool.function_declarations)
-    history = _session_history(ctx) if ctx is not None else [_message(content) for content in request.contents]
+    history: list[HistoryMessage] = [_message(content) for content in request.contents]
+    if ctx is not None:
+        options = _name_conversation(history, ctx, options)
     return ChatRequest(history, options, clients, _output_schema(config))
 
 
-# The session's events are the turns: each user message, model response and tool result is its own event, where the
-# request's contents merge adjacent user messages. This agent's Corfedo responses, and its failed Corfedo runs, name
-# the conversation in their custom_metadata; another model's response names none.
-def _session_history(ctx: InvocationContext) -> list[HistoryMessage]:
-    history: list[HistoryMessage] = []
-    for event in cast(list[Event], getattr(ctx.session, "events", [])):
-        if event.partial:
+# The request's contents are what the model receives, after the agent's callbacks; they carry no metadata, so the
+# conversation comes from the session's events. Every model response in the contents is named by the conversation of
+# this agent's latest Corfedo response, and the latest one only when it is the session's latest response: another
+# model's or agent's response leaves it unnamed. A failed Corfedo run counts as a response.
+def _name_conversation(
+    history: list[HistoryMessage], ctx: InvocationContext, options: ChatOptions | None
+) -> ChatOptions | None:
+    known: UUID | None = None
+    latest: bool | None = None
+    for event in reversed(cast(list[Event], getattr(ctx.session, "events", []))):
+        if event.partial or event.author == "user":
             continue
         own = event.author == ctx.agent.name
         conversation = metadata_conversation((event.custom_metadata or {}).get(_MARKER)) if own else None
-        if event.content is None or not event.content.parts:
-            if event.error_code is not None and conversation is not None:
-                history.append(AssistantMessage(conversation))
+        responded = event.content is not None and event.content.role == "model"
+        if not responded and (event.error_code is None or conversation is None):
             continue
-        if event.content.role == "model":
-            history.append(AssistantMessage(conversation))
-        else:
-            history.append(_message(event.content))
-    return history
+        if latest is None:
+            latest = conversation is not None
+        if conversation is not None:
+            known = conversation
+            break
+    responses = [index for index, item in enumerate(history) if isinstance(item, AssistantMessage)]
+    for index in responses:
+        history[index] = AssistantMessage(known)
+    if responses and not latest:
+        history[responses[-1]] = AssistantMessage(None)
+    if latest and not responses and (options is None or options.conversation_id is None):
+        # A failed first run named the conversation, and the contents hold no response yet.
+        options = replace(options or ChatOptions(), conversation_id=known)
+    return options
 
 
 def _client_tool(declaration: FunctionDeclaration) -> AiClientTool:
@@ -283,7 +300,8 @@ def _message(content: Content) -> HistoryMessage:
     if parts and all(part.function_response is not None for part in parts):
         return ToolMessage(lambda: [_result(part) for part in parts])
     if all(part.text is not None and not part.thought for part in parts):
-        return UserMessage("".join(cast(str, part.text) for part in parts))
+        # The agent merges adjacent user messages into one content.
+        return UserMessage("\n".join(cast(str, part.text) for part in parts))
     return UserMessage(None)
 
 

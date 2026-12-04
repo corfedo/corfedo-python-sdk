@@ -7,7 +7,9 @@ import pytest
 from google.genai.types import GenerateContentConfig
 from pydantic import BaseModel
 from trpc_agent_sdk.agents import LlmAgent  # pyright: ignore[reportMissingTypeStubs]
+from trpc_agent_sdk.context import InvocationContext  # pyright: ignore[reportMissingTypeStubs]
 from trpc_agent_sdk.events import Event  # pyright: ignore[reportMissingTypeStubs]
+from trpc_agent_sdk.models import LlmRequest, LlmResponse  # pyright: ignore[reportMissingTypeStubs]
 from trpc_agent_sdk.tools import FunctionTool  # pyright: ignore[reportMissingTypeStubs]
 
 from corfedo.trpc_agent import CorfedoModel
@@ -132,7 +134,8 @@ async def test_a_failed_run_is_an_error_event_and_the_next_turn_continues_its_co
     assert (failed.custom_metadata or {})["corfedo"]["outcome"] == "costCapReached"
     assert text(await session.ask("Two?")) == "Second."
     sent = body(requests[1])
-    assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Two?")
+    # The agent merges the unanswered message with the new one.
+    assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "One?\nTwo?")
 
 
 async def test_a_stream_whose_streamed_text_is_discarded_fails() -> None:
@@ -145,6 +148,22 @@ async def test_a_stream_whose_streamed_text_is_discarded_fails() -> None:
     failed = error(await Session(LlmAgent(name="a", model=CorfedoModel(client))).ask("q"))
     assert failed.error_code == "corfedo_output_discarded"
     assert (failed.custom_metadata or {})["corfedo"]["run_id"] == str(RUN)
+
+
+async def test_the_message_is_sent_as_the_agent_callbacks_left_it() -> None:
+    client, requests = ai_client([stream(STARTED + completed(1, "Done."))])
+
+    def redact(context: InvocationContext, request: LlmRequest | LlmResponse) -> LlmResponse | None:
+        assert isinstance(request, LlmRequest)
+        for content in request.contents:
+            for part in content.parts or ():
+                if part.text:
+                    part.text = part.text.replace("1234", "[redacted]")
+        return None
+
+    agent = LlmAgent(name="a", model=CorfedoModel(client), before_model_callback=redact)
+    assert text(await Session(agent).ask("my secret 1234")) == "Done."
+    assert body(requests[0])["text"] == "my secret [redacted]"
 
 
 class Files(BaseModel):

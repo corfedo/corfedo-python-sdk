@@ -1,10 +1,12 @@
 """The Corfedo chat model through an AgentScope agent's reasoning-acting loop, against scripted run streams."""
 
+import asyncio
 from typing import Any, Literal
 
 import pytest
 from agentscope.agent import Agent, InjectionConfig
-from agentscope.message import Msg, TextBlock, ThinkingBlock
+from agentscope.message import HintBlock, Msg, TextBlock, ThinkingBlock
+from agentscope.model import ChatResponse
 from agentscope.permission import PermissionBehavior, PermissionDecision
 from agentscope.state import AgentState
 from agentscope.tool import FunctionTool, ToolChoice, Toolkit
@@ -149,8 +151,10 @@ async def test_a_stream_whose_streamed_text_is_discarded_fails() -> None:
     assert (caught.value.run_id, caught.value.conversation_id) == (RUN, CONVERSATION)
 
 
-async def test_a_run_without_an_answer_fails_and_the_next_reply_needs_a_named_conversation() -> None:
-    client, requests = ai_client([stream(STARTED + completed(1, None, "costCapReached"))])
+async def test_after_a_run_without_an_answer_the_named_conversation_continues() -> None:
+    client, requests = ai_client(
+        [stream(STARTED + completed(1, None, "costCapReached")), stream(STARTED + completed(1, "Answer."))]
+    )
     target = await agent(CorfedoChatModel(client, stream=False))
     with pytest.raises(CorfedoRunError) as caught:
         await target.reply(message("user", "q"))
@@ -159,6 +163,48 @@ async def test_a_run_without_an_answer_fails_and_the_next_reply_needs_a_named_co
     with pytest.raises(CorfedoUnsupportedInputError) as rejected:
         await target.reply(message("user", "again"))
     assert rejected.value.input == "messages"
+    named = CorfedoChatModel(client, options={"conversation_id": caught.value.conversation_id}, stream=False)
+    target.model = named
+    assert (await target.reply(message("user", "once more"))).get_text_content() == "Answer."
+    sent = body(requests[1])
+    assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "once more")
+
+
+async def test_an_interrupted_reply_keeps_the_conversation() -> None:
+    client, requests = ai_client(
+        [stream(STARTED + delta(1, 1, "Partial"), "hang"), stream(STARTED + completed(1, "Second."))]
+    )
+    target = await agent(CorfedoChatModel(client))
+    task = asyncio.create_task(target.reply(message("user", "One?")))
+    # The first chunk arrives well within this; the stream then waits.
+    await asyncio.sleep(0.3)
+    assert len(requests) == 1
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert (await target.reply(message("user", "Two?"))).get_text_content() == "Second."
+    sent = body(requests[1])
+    assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Two?")
+
+
+async def test_hints_before_the_latest_answer_are_not_read() -> None:
+    client, requests = ai_client([stream(STARTED + completed(1, "Second."))])
+    answer = ThinkingBlock.model_validate({"thinking": "", "corfedo": {"conversation_id": str(CONVERSATION)}})
+    history = [
+        message("system", ""),
+        message("user", "One?"),
+        Msg(
+            name="a", role="assistant", content=[HintBlock(hint="The time is noon."), TextBlock(text="First."), answer]
+        ),
+        message("user", "Two?"),
+    ]
+    response = await CorfedoChatModel(client, stream=False)(history)
+    assert isinstance(response, ChatResponse)
+    assert [block.text for block in response.content if isinstance(block, TextBlock)] == ["Second."]
+    with pytest.raises(CorfedoUnsupportedInputError) as caught:
+        await CorfedoChatModel(client, stream=False)(
+            [*history, Msg(name="a", role="assistant", content=[HintBlock(hint="x")])]
+        )
+    assert caught.value.input == "hint"
     assert len(requests) == 1
 
 
@@ -186,9 +232,13 @@ async def test_input_it_cannot_send_is_rejected_before_sending_anything() -> Non
     assert requests == []
 
 
-async def test_the_token_count_is_that_of_the_latest_message() -> None:
+async def test_the_token_count_is_that_of_the_messages_after_the_latest_answer() -> None:
     client: CorfedoClient = ai_client([])[0]
     model = CorfedoChatModel(client)
-    history = [message("user", "x" * 4000), Msg(name="a", role="assistant", content=[TextBlock(text="y" * 4000)])]
+    answer = ThinkingBlock.model_validate({"thinking": "", "corfedo": {"conversation_id": str(CONVERSATION)}})
+    history = [
+        message("user", "x" * 4000),
+        Msg(name="a", role="assistant", content=[TextBlock(text="y" * 4000), answer]),
+    ]
     latest = message("user", "short")
     assert await model.count_tokens([*history, latest], None) == await model.count_tokens([latest], None)

@@ -25,7 +25,6 @@ try:
     from agentscope.model import ChatModelBase, ChatResponse, ChatUsage
     from agentscope.permission import PermissionBehavior, PermissionContext, PermissionDecision
     from agentscope.tool import ToolBase, ToolChoice, ToolChunk
-    from agentscope.types import JSONSerializableObject
 except ImportError as error:  # pragma: no cover
     raise ImportError(
         "corfedo.agentscope requires the 'agentscope' extra: pip install 'corfedo[agentscope]'"
@@ -42,6 +41,7 @@ from .chat._turn import (
     HistoryMessage,
     TextUpdate,
     ToolMessage,
+    UnsupportedMessage,
     UserMessage,
     answer_text,
     call_id,
@@ -139,10 +139,13 @@ class CorfedoChatModel(ChatModelBase):
 
     The conversation lives in Corfedo: a call sends the new user message, or the results of the client tool calls of
     the pending turn. Every response carries the conversation and run IDs, the outcome and the citation map in an
-    empty ``ThinkingBlock`` whose ``corfedo`` field names the conversation in the agent's context. The conversation is
-    named by the ``conversation_id`` option or by that block in the history's latest assistant reply; without either
-    the input must be one user message, which starts a conversation. A history whose latest assistant reply came from
-    another model is rejected. ``options`` (``CorfedoChatOptions``) apply to every call.
+    empty ``ThinkingBlock`` whose ``corfedo`` field names the conversation in the agent's context; a streamed response
+    sends it before its text, so the text an interrupted reply keeps is named too. The conversation is named by the
+    ``conversation_id`` option or by that block in the history's latest assistant reply; without either the input must
+    be one user message, which starts a conversation. A history whose latest assistant reply came from another model is
+    rejected unless the option names the conversation. Only the messages after the latest assistant reply are read.
+    ``options`` (``CorfedoChatOptions``) apply to every call. Pass a reply's text, not the reply, to another agent:
+    AgentScope rejects input messages that hold thinking blocks.
 
     Tools the agent declares become client tools that the agent runs; Corfedo's own tool calls run in Corfedo and are
     not returned. Answers come from the run's completion; streamed text is display output and includes the text of
@@ -150,11 +153,12 @@ class CorfedoChatModel(ChatModelBase):
     ``CorfedoOutputDiscardedError``; a run without an answer fails with ``CorfedoRunError``.
 
     Instructions belong to the profile: create the agent with ``system_prompt=""`` and
-    ``InjectionConfig(inject_runtime_state=False)``. A non-empty system prompt, hints (runtime state, the reply's
-    last iteration), content other than text, tool choices other than ``auto`` (structured replies, context
-    compression) and other call arguments fail with ``CorfedoUnsupportedInputError`` before anything is sent. The
-    token count is that of the latest message, which is the most a call sends, so the agent's context compression
-    does not run on account of the history Corfedo keeps. Cancelling a call ends its subscription, not the run.
+    ``InjectionConfig(inject_runtime_state=False)``. A non-empty system prompt, hints among the messages a call sends
+    (runtime state, structured replies, the reply's last iteration), content other than text, tool choices other than
+    ``auto`` (the last iteration, context compression) and other call arguments fail with
+    ``CorfedoUnsupportedInputError`` before anything is sent. The token count is that of the messages after the latest
+    Corfedo response, which is what a call sends, so the agent's context compression does not run on account of the
+    history Corfedo keeps. Cancelling a call ends its subscription, not the run.
     """
 
     def __init__(
@@ -166,7 +170,7 @@ class CorfedoChatModel(ChatModelBase):
         self._options = read_chat_options(options, "options")
 
     async def count_tokens(self, messages: list[Msg], tools: list[dict[str, Any]] | None) -> int:
-        return await super().count_tokens(messages[-1:], tools)  # pyright: ignore[reportUnknownMemberType]
+        return await super().count_tokens(_unsent(messages), tools)  # pyright: ignore[reportUnknownMemberType]
 
     async def _call_api(
         self,
@@ -194,23 +198,26 @@ class CorfedoChatModel(ChatModelBase):
                 pass
             content: list[TextBlock | ThinkingBlock | ToolCallBlock] = [_marker(run)]
             content.extend([TextBlock(text=answer_text(run))] if run.status == "ended" else _calls(run))
-            return ChatResponse(
-                content=cast(Any, content), is_last=True, usage=_usage(run, started), metadata=_metadata(run)
-            )
+            return ChatResponse(content=cast(Any, content), is_last=True, usage=_usage(run, started))
         finally:
             await run.aclose()
 
     async def _stream(self, turn: ChatTurn, request: ChatRequest) -> AsyncGenerator[ChatResponse, None]:
         started = time.monotonic()
         run = open_turn(self._client, turn, request)
+        # The marker goes out before any text, so that text an interrupted reply keeps names the conversation; the
+        # last chunk completes it under the same block ID.
+        marker = _generate_id()
         try:
             blocks: dict[int, str] = {}
             async for update in follow_turn(run, True, turn.results is not None):
                 if isinstance(update, TextUpdate):
+                    if not blocks:
+                        yield ChatResponse(content=[_marker(run, marker)], is_last=False)
                     block = TextBlock(text=update.text)
                     block.id = blocks.setdefault(update.step, block.id)
                     yield ChatResponse(content=[block], is_last=False)
-            content: list[TextBlock | ThinkingBlock | ToolCallBlock] = [_marker(run)]
+            content: list[TextBlock | ThinkingBlock | ToolCallBlock] = [_marker(run, marker)]
             if run.status == "ended":
                 answer = answer_text(run)
                 # A reply holding only thinking blocks keeps the agent's loop running.
@@ -218,19 +225,20 @@ class CorfedoChatModel(ChatModelBase):
                     content.append(TextBlock(text=answer))
             else:
                 content.extend(_calls(run))
-            yield ChatResponse(
-                content=cast(Any, content), is_last=False, usage=_usage(run, started), metadata=_metadata(run)
-            )
+            yield ChatResponse(content=cast(Any, content), is_last=False, usage=_usage(run, started))
         finally:
             await run.aclose()
 
 
-def _marker(run: AiRunStream) -> ThinkingBlock:
-    return ThinkingBlock.model_validate({"thinking": "", _MARKER: finish_metadata(run)})
+def _marker(run: AiRunStream, block_id: str | None = None) -> ThinkingBlock:
+    block = ThinkingBlock.model_validate({"thinking": "", _MARKER: finish_metadata(run)})
+    if block_id is not None:
+        block.id = block_id
+    return block
 
 
-def _metadata(run: AiRunStream) -> dict[str, JSONSerializableObject]:
-    return {_MARKER: cast(JSONSerializableObject, finish_metadata(run))}
+def _generate_id() -> str:
+    return ThinkingBlock(thinking="").id
 
 
 def _calls(run: AiRunStream) -> list[ToolCallBlock]:
@@ -264,18 +272,29 @@ def _client_tool(tool: Mapping[str, Any]) -> AiClientTool:
     )
 
 
+# The messages after the latest Corfedo marker: what a call sends, Corfedo holding the rest.
+def _unsent(messages: Sequence[Msg]) -> list[Msg]:
+    for index in range(len(messages) - 1, -1, -1):
+        blocks = messages[index].content
+        for position in range(len(blocks) - 1, -1, -1):
+            if _conversation([blocks[position]]) is not None:
+                rest = messages[index].model_copy(update={"content": blocks[position + 1 :]})
+                return [rest, *messages[index + 1 :]]
+    return list(messages)
+
+
+_HINT = UnsupportedMessage("hint", "Instructions are the profile's.")
+
+
 def _history(messages: Sequence[Msg]) -> list[HistoryMessage]:
     history: list[HistoryMessage] = []
     for message in messages:
-        if any(isinstance(block, HintBlock) for block in message.content):
-            raise unsupported("hint", "Instructions are the profile's.")
         match message.role:
             case "system":
                 if any(not isinstance(block, TextBlock) or block.text for block in message.content):
                     raise unsupported("system message", "Instructions are the profile's.")
             case "user":
-                text = _text(message.content)
-                history.append(UserMessage(text))
+                history.append(UserMessage(_text(message.content)))
             case "assistant":
                 history.extend(_reply(message.content))
     return history
@@ -296,13 +315,15 @@ def _reply(blocks: Sequence[object]) -> list[HistoryMessage]:
     history: list[HistoryMessage] = []
     response: list[object] = []
     for block in [*blocks, None]:
-        if block is not None and not isinstance(block, ToolResultBlock):
+        if block is not None and not isinstance(block, ToolResultBlock | HintBlock):
             response.append(block)
             continue
         if response:
             history.append(AssistantMessage(_conversation(response)))
             response = []
-        if block is not None:
+        if isinstance(block, HintBlock):
+            history.append(_HINT)
+        elif block is not None:
             history.append(ToolMessage(lambda result=block: [_result(result)]))
     return history
 

@@ -86,7 +86,15 @@ class ToolMessage:
     """Read only for the tool results the call sends."""
 
 
-HistoryMessage = UserMessage | AssistantMessage | ToolMessage
+@dataclass(frozen=True, slots=True)
+class UnsupportedMessage:
+    """Content Corfedo cannot take; rejected only when it is among the turns a call sends."""
+
+    input: str
+    reason: str
+
+
+HistoryMessage = UserMessage | AssistantMessage | ToolMessage | UnsupportedMessage
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,25 +220,27 @@ def read_turn(request: ChatRequest) -> ChatTurn:
 
     Without a conversation identity the prompt must be exactly one user message. With one, from the options or from
     the metadata of the history's latest assistant message, the prompt ends with the new user message or with the
-    results of the pending turn's calls; earlier messages are the conversation's history in Corfedo and are not sent.
-    The history's latest assistant message must be one Corfedo returned, so that the history and the conversation in
-    Corfedo hold the same turns.
+    results of the pending turn's calls; earlier messages are the conversation's history in Corfedo and are not sent,
+    and only the messages after the latest assistant message are read.
+
+    The latest assistant message must be one Corfedo returned, so that the history and the conversation in Corfedo
+    hold the same turns. An explicit ``conversation_id`` option continues that conversation anyway, without the turns
+    Corfedo has not seen; its answer is again the latest assistant message.
     """
     messages = request.messages
     option = request.options.conversation_id if request.options is not None else None
+    latest = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], AssistantMessage)), None)
     history: UUID | None = None
-    for message in reversed(messages):
-        if isinstance(message, AssistantMessage):
-            if message.conversation_id is None:
-                raise unsupported(
-                    "assistant message",
-                    "The latest assistant message must come from Corfedo to continue its conversation.",
-                )
-            history = message.conversation_id
-            break
+    if latest is not None:
+        history = cast(AssistantMessage, messages[latest]).conversation_id
+        if history is None and option is None:
+            raise _foreign(messages[:latest])
     if option is not None and history is not None and option != history:
         raise unsupported("conversation_id", "The option names another conversation than the history.")
     conversation = option or history
+    for message in messages[0 if latest is None else latest + 1 :]:
+        if isinstance(message, UnsupportedMessage):
+            raise unsupported(message.input, message.reason)
     if not messages:
         raise unsupported("messages", "Send the new user message.")
     last = messages[-1]
@@ -254,6 +264,21 @@ def read_turn(request: ChatRequest) -> ChatTurn:
     if not results:
         raise unsupported("tool message", "Tool results are required.")
     return ChatTurn(conversation, None, results, structured)
+
+
+def _foreign(earlier: Sequence[HistoryMessage]) -> CorfedoUnsupportedInputError:
+    """The latest assistant message did not come from Corfedo: another model or the framework wrote it."""
+    for message in reversed(earlier):
+        if isinstance(message, AssistantMessage) and message.conversation_id is not None:
+            return unsupported(
+                "assistant message",
+                "The latest assistant message did not come from Corfedo. Set the conversation_id option to "
+                f"{message.conversation_id} to continue that conversation without the later turns, or start a new "
+                "conversation.",
+            )
+    return unsupported(
+        "assistant message", "The latest assistant message did not come from Corfedo. Start a new conversation."
+    )
 
 
 def open_turn(client: CorfedoClient, turn: ChatTurn, request: ChatRequest) -> AiRunStream:

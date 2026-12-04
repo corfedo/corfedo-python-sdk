@@ -99,6 +99,19 @@ async def test_the_history_names_the_conversation_without_a_session() -> None:
     assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Two?")
 
 
+async def test_a_streamed_answer_names_the_conversation_in_the_history() -> None:
+    client, requests = ai_client(
+        [stream(STARTED + delta(1, 1, "First.") + completed(2, "First.")), stream(STARTED + completed(1, "Second."))]
+    )
+    chat = CorfedoChatClient(client)
+    first = await chat.get_response([Message("user", ["One?"])], stream=True).get_final_response()
+    assert first.text == "First."
+    second = await chat.get_response([Message("user", ["One?"]), *first.messages, Message("user", ["Two?"])])
+    assert second.text == "Second."
+    sent = body(requests[1])
+    assert (sent["conversationId"], sent["text"]) == (str(CONVERSATION), "Two?")
+
+
 async def test_default_options_and_run_options_layer_per_key() -> None:
     client, requests = ai_client([stream(STARTED + completed(1, "A."))])
     agent = Agent(

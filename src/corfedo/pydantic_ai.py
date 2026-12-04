@@ -147,7 +147,8 @@ class CorfedoModel(Model[Any]):
     The conversation lives in Corfedo: a request sends the new user prompt, or the results of the client tool calls
     of the pending turn. The conversation is named by the ``corfedo_conversation_id`` setting or by the
     ``provider_details`` of the history's latest response; without either the history must be one user prompt,
-    which starts a conversation. A history whose latest response came from another model is rejected. Corfedo
+    which starts a conversation. A history whose latest response came from another model is rejected unless the
+    ``corfedo_conversation_id`` setting names the conversation. Corfedo
     inputs come from ``CorfedoModelSettings``.
 
     Function tools become client tools the agent runs; Corfedo's own tool calls run in Corfedo and are not
