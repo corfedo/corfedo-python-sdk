@@ -40,6 +40,9 @@ agent-framework = [
 agentscope = [
     "agentscope>=2.0.12,<3",
 ]
+trpc-agent = [
+    "trpc-agent-py>=1.2.2,<2",
+]
 
 [dependency-groups]
 dev = [
@@ -51,6 +54,10 @@ dev = [
     "pytest-asyncio==1.4.0",
     "ruff==0.17.1",
 ]
+
+[tool.uv]
+# agentscope requires mcp>=2 and trpc-agent-py requires mcp<2.
+conflicts = [[{ extra = "agentscope" }, { extra = "trpc-agent" }]]
 
 [build-system]
 requires = ["hatchling==1.32.4"]
@@ -76,10 +83,15 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pyright]
 include = ["src", "tests", "scripts", "examples"]
+# The trpc-agent extra cannot share an environment with the agentscope extra; pyrightconfig.trpc-agent.json checks
+# these files in their own.
+exclude = ["src/corfedo/trpc_agent.py", "tests/frameworks/trpc_agent", "examples/trpc_agent.py"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The trpc-agent tests run in their own environment: pytest -o addopts="" tests/frameworks/trpc_agent
+addopts = ["--ignore=tests/frameworks/trpc_agent"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

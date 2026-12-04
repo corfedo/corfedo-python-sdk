@@ -1,15 +1,17 @@
 """Smoke test run inside a clean virtual environment with the built wheel installed.
 
-Usage: python smoke.py base|extras
+Usage: python smoke.py base|extras|trpc-agent
 """
 
 import asyncio
 import base64
 import hashlib
+import importlib
 import json
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -43,7 +45,7 @@ async def base() -> None:
     import corfedo
     from corfedo.tools import CorfedoToolError, CorfedoTools
 
-    assert not {"pydantic_ai", "langchain_core", "agent_framework"} & set(sys.modules)
+    assert not {"pydantic_ai", "langchain_core", "agent_framework", "agentscope", "trpc_agent_sdk"} & set(sys.modules)
     assert (Path(corfedo.__file__).parent / "py.typed").exists()
     with tempfile.TemporaryDirectory() as directory:
         async with corfedo.CorfedoClient.from_api_key_file(key_file(Path(directory))) as client:
@@ -63,6 +65,7 @@ def missing_extras() -> None:
         ("corfedo.langchain", "langchain"),
         ("corfedo.agent_framework", "agent-framework"),
         ("corfedo.agentscope", "agentscope"),
+        ("corfedo.trpc_agent", "trpc-agent"),
     ):
         try:
             __import__(module)
@@ -86,10 +89,22 @@ async def extras() -> None:
             assert len(agentscope.get_corfedo_tools(client)) == 9
 
 
+async def trpc_agent() -> None:
+    import corfedo
+
+    # Imported by name: the trpc-agent extra is not installed where the repository is type-checked.
+    trpc_agent: Any = importlib.import_module("corfedo.trpc_agent")
+    with tempfile.TemporaryDirectory() as directory:
+        async with corfedo.CorfedoClient.from_api_key_file(key_file(Path(directory))) as client:
+            assert len(trpc_agent.get_corfedo_tools(client)) == 9
+
+
 if __name__ == "__main__":
     asyncio.run(base())
     if sys.argv[1] == "base":
         missing_extras()
-    else:
+    elif sys.argv[1] == "extras":
         asyncio.run(extras())
+    else:
+        asyncio.run(trpc_agent())
     print(f"{sys.argv[1]} ok")

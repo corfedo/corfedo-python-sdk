@@ -26,14 +26,18 @@ def main() -> None:
         directory = Path(temporary)
         run("uv", "build", "--wheel", "--out-dir", directory / "dist")
         [wheel] = (directory / "dist").glob("corfedo-*.whl")
-        constraints = directory / "constraints.txt"
-        constraints.write_text(
-            run("uv", "export", "--locked", "--all-extras", "--no-dev", "--no-hashes", "--no-emit-project")
-        )
-        for variant, requirement in (
-            ("base", str(wheel)),
-            ("extras", f"{wheel}[pydantic-ai,langchain,agent-framework,agentscope]"),
+        # The agentscope and trpc-agent extras cannot share an environment.
+        for variant, extras in (
+            ("base", ()),
+            ("extras", ("pydantic-ai", "langchain", "agent-framework", "agentscope")),
+            ("trpc-agent", ("trpc-agent",)),
         ):
+            selected = [option for extra in extras for option in ("--extra", extra)]
+            constraints = directory / f"{variant}-constraints.txt"
+            constraints.write_text(
+                run("uv", "export", "--locked", *selected, "--no-dev", "--no-hashes", "--no-emit-project")
+            )
+            requirement = f"{wheel}[{','.join(extras)}]" if extras else str(wheel)
             venv = directory / variant
             run("uv", "venv", "--quiet", venv)
             run("uv", "pip", "install", "--quiet", "--python", python(venv), "-c", constraints, requirement)

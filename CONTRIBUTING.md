@@ -3,12 +3,21 @@
 The SDK uses [uv](https://docs.astral.sh/uv/) and supports Python 3.11 and later; CI tests 3.11 and 3.14.
 
 ```sh
-uv sync --locked --all-extras
+uv sync --locked --extra pydantic-ai --extra langchain --extra agent-framework --extra agentscope
 uv run python scripts/check_contract.py
 uv run python scripts/check_version.py
 uv run ruff check && uv run ruff format --check
 uv run pyright
 uv run pytest
+```
+
+The `trpc-agent` extra cannot share an environment with the `agentscope` extra, so its adapter is checked in a second
+environment:
+
+```sh
+uv sync --locked --extra trpc-agent
+uv run --no-sync pyright -p pyrightconfig.trpc-agent.json
+uv run --no-sync pytest -o addopts="" tests/frameworks/trpc_agent
 ```
 
 Dependencies are locked in `uv.lock`. After changing a dependency in `pyproject.toml`, run `uv lock` and commit the

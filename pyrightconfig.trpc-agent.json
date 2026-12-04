@@ -1,0 +1,5 @@
+{
+  "extends": "./pyproject.toml",
+  "include": ["src/corfedo/trpc_agent.py", "tests/frameworks/trpc_agent", "examples/trpc_agent.py"],
+  "exclude": []
+}

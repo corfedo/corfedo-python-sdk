@@ -41,7 +41,7 @@ jobs:
       - name: Check that the tag matches the package version
         run: python3 scripts/check_version.py "$RELEASE_TAG"
       - name: Install pinned dependencies
-        run: uv sync --locked --all-extras
+        run: uv sync --locked --extra pydantic-ai --extra langchain --extra agent-framework --extra agentscope
       - name: Check the pinned contract and generated models
         run: uv run python scripts/check_contract.py
       - name: Lint
@@ -56,6 +56,12 @@ jobs:
         run: uv build
       - name: Install the wheel into clean environments
         run: uv run python tests/package/check_wheel.py
+      # The trpc-agent extra cannot share an environment with the agentscope extra.
+      - name: Check the tRPC-Agent adapter in its own environment
+        run: |
+          uv sync --locked --extra trpc-agent
+          uv run --no-sync pyright -p pyrightconfig.trpc-agent.json
+          uv run --no-sync pytest -o addopts="" tests/frameworks/trpc_agent
       - name: Record revision, version and checksums
         run: |
           mkdir release
